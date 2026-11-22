@@ -196,6 +196,7 @@ _improve_complete() {
       command_options="$command_options --format"
       command_options="$command_options --color"
       command_options="$command_options --progress"
+      command_options="$command_options --revision"
       command_options="$command_options --task"
       command_options="$command_options --agent-model"
       command_options="$command_options --agent-model-path"

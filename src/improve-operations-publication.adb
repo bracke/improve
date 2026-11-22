@@ -10,6 +10,7 @@ package body Improve.Operations.Publication is
      (State_Path       : String;
       Quality_Path     : String;
       Plan_Id          : String;
+      Revision         : Natural;
       Selected_Task_Id : String;
       Task_Kind        : String;
       Dry_Run          : Boolean;
@@ -26,7 +27,9 @@ package body Improve.Operations.Publication is
       Namespace    : Unbounded_String;
    begin
       Improve.Storage.Open (State, State_Path, Writable => False, Limits => Limits);
-      Plan := Improve.Storage.Load (State, Plan_Id, Limits);
+      Plan :=
+        (if Revision = 0 then Improve.Storage.Load (State, Plan_Id, Limits)
+         else Improve.Storage.Load (State, Plan_Id, Positive (Revision), Limits));
       Existing := Improve.Storage.Publications
         (State, To_String (Plan.Plan_Id), Limits.Maximum_History, Limits);
       Approved := Improve.Storage.Is_Approved (State, To_String (Plan.Plan_Id), Plan.Revision, Limits);

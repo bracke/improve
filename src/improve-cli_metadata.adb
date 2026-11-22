@@ -270,7 +270,8 @@ package body Improve.CLI_Metadata is
         Make_Specification
           ("--revision", "", "plan revision", "--revision NUMBER", "help.opt.revision",
            Required_Value, Plain_Value, Visible,
-           [Improve.CLI.Plan_Command | Improve.CLI.Tasks_Command | Improve.CLI.Verify_Command |
+           [Improve.CLI.Plan_Command | Improve.CLI.Apply_Command | Improve.CLI.Tasks_Command |
+            Improve.CLI.Verify_Command |
             Improve.CLI.Audit_Command => True, others => False]),
       Content_SHA256_Option =>
         Make_Specification

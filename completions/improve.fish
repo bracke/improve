@@ -350,6 +350,8 @@ function __improve_option_state
             return 0
         case 'revision:audit'
             return 0
+        case 'revision:apply'
+            return 0
         case 'revision:tasks'
             return 0
         case 'revision:verify'

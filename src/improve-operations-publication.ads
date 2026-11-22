@@ -20,6 +20,7 @@ package Improve.Operations.Publication is
      (State_Path       : String;
       Quality_Path     : String;
       Plan_Id          : String;
+      Revision         : Natural;
       Selected_Task_Id : String;
       Task_Kind        : String;
       Dry_Run          : Boolean;
@@ -31,6 +32,7 @@ package Improve.Operations.Publication is
    --  @param State_Path Existing Improve state database.
    --  @param Quality_Path Existing read-only Ada Quality database.
    --  @param Plan_Id Stable plan identity, optionally with an exact revision.
+   --  @param Revision Exact revision to publish, or zero for the attended latest-revision form.
    --  @param Selected_Task_Id One task to publish, or empty for the plan.
    --  @param Task_Kind Configured harness task kind or `auto`.
    --  @param Dry_Run Whether to validate without changing either writable store.

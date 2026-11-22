@@ -79,9 +79,12 @@ package Improve.JSON is
    --  @return One versioned JSON error document.
 
    function Publication
-     (Plan_Id : String; Value : Improve.Results.Publication_Result; Dry_Run : Boolean) return String;
+     (Plan_Id : String; Revision : Positive; Content_SHA256 : String;
+      Value : Improve.Results.Publication_Result; Dry_Run : Boolean) return String;
    --  Serialize native harness publication or preview results.
    --  @param Plan_Id Stable Improve plan identity.
+   --  @param Revision Exact published plan revision.
+   --  @param Content_SHA256 Complete published plan-content fingerprint.
    --  @param Value Harness publication result.
    --  @param Dry_Run Whether publication was previewed only.
    --  @return One versioned JSON document.

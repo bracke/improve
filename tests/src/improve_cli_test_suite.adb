@@ -491,6 +491,8 @@ package body Improve_CLI_Test_Suite is
                    (Args
                       ("plan|approve|PLAN-000001|--revision|2|--content-sha256|" &
                        "plan-content-sha256-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+               Apply : constant Improve.CLI.Invocation :=
+                 Improve.CLI.Parse (Args ("apply|PLAN-000001|--task|IMP-001|--revision|2|--dry-run"));
             begin
                Assert
                  (Diff.Plan_Action = Improve.CLI.Diff_Plan and then Diff.Against_Revision = 1 and then
@@ -508,6 +510,7 @@ package body Improve_CLI_Test_Suite is
                   To_String (Agent_Config.Values.Agent_Model) = "fixture" and then
                   Approval.Plan_Action = Improve.CLI.Approve_Plan and then Approval.Revision = 2 and then
                   Approval.Has_Content_SHA256 and then
+                  Apply.Command = Improve.CLI.Apply_Command and then Apply.Revision = 2 and then Apply.Dry_Run and then
                   not Disabled_Config.Values.Agent_Enabled,
                   "extended inspection and diagnostic options were not parsed");
                Must_Reject ("plan|diff|PLAN-000001|--revision|2", "requires --against-revision");

@@ -345,7 +345,7 @@ package body Improve.CLI.Parsing is
            (Improve.CLI_Metadata.Revision_Option, Result.Command, Context) or else
          (Result.Command = Tasks_Command and then not Result.Has_Task))
       then
-         Fail ("--revision requires plan show, plan approve, plan diff, tasks --task, or verify");
+         Fail ("--revision requires plan inspection, apply, tasks --task, verify, or audit");
       elsif Result.Has_Content_SHA256 and then
         not Improve.CLI_Metadata.Accepted_In_Context
           (Improve.CLI_Metadata.Content_SHA256_Option, Result.Command, Context)

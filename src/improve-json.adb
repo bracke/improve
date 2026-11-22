@@ -251,13 +251,16 @@ package body Improve.JSON is
    end Error;
 
    function Publication
-     (Plan_Id : String; Value : Improve.Results.Publication_Result; Dry_Run : Boolean) return String is
+     (Plan_Id : String; Revision : Positive; Content_SHA256 : String;
+      Value : Improve.Results.Publication_Result; Dry_Run : Boolean) return String is
       Doc     : Document;
       Context : constant Envelope := Start_Envelope (Doc, "apply");
       Data    : Node renames Context.Data;
       List    : constant Node := Doc.New_Array;
    begin
       Doc.Insert (Data, "plan_id", Doc.New_String (Plan_Id));
+      Doc.Insert (Data, "revision", Doc.New_Integer (Long_Long_Integer (Revision)));
+      Doc.Insert (Data, "content_sha256", Doc.New_String (Content_SHA256));
       Doc.Insert (Data, "task_kind", Doc.New_String (To_String (Value.Task_Kind)));
       Doc.Insert (Data, "dry_run", Doc.New_Boolean (Dry_Run));
       for Published of Value.Tasks loop

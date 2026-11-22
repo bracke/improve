@@ -71,7 +71,9 @@ by itself.
 evidence records retain that revision and its immutable acceptance-contract fingerprint, so valid evaluations of two
 revisions against the same assessment coexist while repeated evaluation of either exact revision remains idempotent.
 
-`improve apply PLAN-ID` rejects an unapproved revision before opening or modifying harness state. `--dry-run` remains
+`improve apply PLAN-ID` rejects an unapproved revision before opening or modifying harness state. External
+coordinators must add `--revision N`; publication JSON returns that exact revision and its complete content
+fingerprint. `--dry-run` remains
 available for publication preflight without approval because it cannot create tasks or publication journal records.
 `improve apply PLAN-ID --task IMP-ID` publishes only that task. Its prerequisites are resolved from existing native
 publication mappings; an unpublished prerequisite is reported explicitly and is never silently omitted.

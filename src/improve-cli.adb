@@ -101,6 +101,7 @@ package body Improve.CLI is
           (State_Path       => State_Path (Item),
            Quality_Path     => Quality_Path (Item, Settings),
            Plan_Id          => To_String (Item.Target),
+           Revision         => Item.Revision,
            Selected_Task_Id => (if Item.Has_Task then To_String (Item.Task_Id) else ""),
            Task_Kind        => To_String (Settings.Task_Kind),
            Dry_Run          => Item.Dry_Run,
@@ -116,7 +117,8 @@ package body Improve.CLI is
         (Executed.Published.Tasks.Length, Settings.Maximum_Output_Items, "publication output");
       if Item.Format = JSON_Format then
          return Improve.JSON.Publication
-           (To_String (Executed.Plan.Plan_Id), Executed.Published, Item.Dry_Run);
+           (To_String (Executed.Plan.Plan_Id), Executed.Plan.Revision,
+            Improve.Model.Plan_Content_Fingerprint (Executed.Plan), Executed.Published, Item.Dry_Run);
       end if;
       return Render_Terminal (Item, Render'Access);
    end Apply_Output;

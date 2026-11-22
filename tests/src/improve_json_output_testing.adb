@@ -167,7 +167,11 @@ package body Improve_JSON_Output_Testing is
       Add
         (Improve.JSON.Audit
            ((Plan => Plan, Approved => False, History => History), Signing_Seed => [1 .. 64 => '0']));
-      Add (Improve.JSON.Publication ("PLAN-1", (others => <>), False));
+      Add
+        (Improve.JSON.Publication
+           ("PLAN-1", 1,
+            "plan-content-sha256-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            (others => <>), False));
       Add
         (Improve.JSON.Verification
            ((Plan_Id => Null_Unbounded_String, Baseline_Run | Verification_Run => 1, others => <>)));

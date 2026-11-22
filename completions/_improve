@@ -112,6 +112,7 @@ fi
 if _improve_context_allowed \
   plan \
   audit \
+  apply \
   tasks \
   verify \
   plan:show \
