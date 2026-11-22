@@ -79,6 +79,21 @@ package Improve.Operations.Planning is
    --  @param Limits Hard persistence reconstruction limits.
    --  @return Exact approved immutable plan revision.
 
+   function Approve
+     (State_Path : String;
+      Plan_Id    : String;
+      Revision   : Positive;
+      Content_SHA256 : String;
+      Limits     : Improve.Storage.Persistence_Limits := Improve.Storage.Default_Persistence_Limits)
+      return Improve.Model.Plan_Revision;
+   --  Atomically approve an exact latest revision only when its complete content fingerprint matches.
+   --  @param State_Path Existing Improve state database path.
+   --  @param Plan_Id Stable plan identity.
+   --  @param Revision Exact latest immutable revision to approve.
+   --  @param Content_SHA256 Exact complete plan-content fingerprint.
+   --  @param Limits Hard persistence reconstruction limits.
+   --  @return Exact approved immutable plan revision.
+
    function Compare
      (State_Path       : String;
       Plan_Id          : String;

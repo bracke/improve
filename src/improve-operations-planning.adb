@@ -150,6 +150,26 @@ package body Improve.Operations.Planning is
       return Plan;
    end Approve;
 
+   function Approve
+     (State_Path : String;
+      Plan_Id    : String;
+      Revision   : Positive;
+      Content_SHA256 : String;
+      Limits     : Improve.Storage.Persistence_Limits := Improve.Storage.Default_Persistence_Limits)
+      return Improve.Model.Plan_Revision is
+      State : Improve.Storage.Store;
+      Plan  : Improve.Model.Plan_Revision;
+   begin
+      Improve.Storage.Open (State, State_Path, Writable => True, Limits => Limits);
+      Plan := Improve.Storage.Load (State, Plan_Id, Revision, Limits);
+      Improve.Storage.Approve
+        (State, To_String (Plan.Plan_Id), Plan.Revision, Limits,
+         Expected_Content_Fingerprint => Content_SHA256,
+         Require_Latest => True);
+      Improve.Storage.Close (State);
+      return Plan;
+   end Approve;
+
    function Compare
      (State_Path       : String;
       Plan_Id          : String;

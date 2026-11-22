@@ -48,8 +48,13 @@ package body Improve.CLI_Outputs is
       elsif Item.Plan_Action = Approve_Plan then
          declare
             Plan : constant Improve.Model.Plan_Revision :=
-              Improve.Operations.Planning.Approve
-                (State_Path (Item), To_String (Item.Target), Improve.Operations.Storage_Limits (Settings));
+              (if Item.Has_Revision then
+                 Improve.Operations.Planning.Approve
+                   (State_Path (Item), To_String (Item.Target), Positive (Item.Revision),
+                    To_String (Item.Content_SHA256), Improve.Operations.Storage_Limits (Settings))
+               else
+                 Improve.Operations.Planning.Approve
+                   (State_Path (Item), To_String (Item.Target), Improve.Operations.Storage_Limits (Settings)));
             function Render return String is (Improve.Presentation.Plan_Approval (Plan));
          begin
             if Item.Format = JSON_Format then return Improve.JSON.Plan_Approval (Plan); end if;

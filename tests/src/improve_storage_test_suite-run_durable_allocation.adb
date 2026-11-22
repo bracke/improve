@@ -84,6 +84,42 @@ begin
    Improve.Storage.Close (Second);
    Improve.Storage.Open (First, Path, Writable => True);
    Save_Revision (First, "writer one revision three", 3);
+   declare
+      Latest : constant Improve.Model.Plan_Revision := Improve.Storage.Load (First, "PLAN-000001", 3);
+      Prior  : constant Improve.Model.Plan_Revision := Improve.Storage.Load (First, "PLAN-000001", 2);
+      Wrong_Digest_Rejected : Boolean := False;
+      Stale_Rejected        : Boolean := False;
+   begin
+      begin
+         Improve.Storage.Approve
+           (First, "PLAN-000001", 3,
+            Expected_Content_Fingerprint => "wrong-content-fingerprint",
+            Require_Latest => True);
+      exception
+         when Improve.Argument_Error => Wrong_Digest_Rejected := True;
+      end;
+      Assert
+        (Wrong_Digest_Rejected and then not Improve.Storage.Is_Approved (First, "PLAN-000001", 3),
+         "mismatched exact approval changed approval state");
+      begin
+         Improve.Storage.Approve
+           (First, "PLAN-000001", 2,
+            Expected_Content_Fingerprint => Improve.Model.Plan_Content_Fingerprint (Prior),
+            Require_Latest => True);
+      exception
+         when Improve.Argument_Error => Stale_Rejected := True;
+      end;
+      Assert
+        (Stale_Rejected and then not Improve.Storage.Is_Approved (First, "PLAN-000001", 2),
+         "stale exact approval changed approval state");
+      Improve.Storage.Approve
+        (First, "PLAN-000001", 3,
+         Expected_Content_Fingerprint => Improve.Model.Plan_Content_Fingerprint (Latest),
+         Require_Latest => True);
+      Assert
+        (Improve.Storage.Is_Approved (First, "PLAN-000001", 3),
+         "matching latest exact approval was not recorded");
+   end;
    Improve.Storage.Close (First);
    declare
       Empty_Plan : Improve.Model.Plan_Revision := Fixture (Root);

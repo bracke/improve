@@ -486,6 +486,11 @@ package body Improve_CLI_Test_Suite is
                  Improve.CLI.Configuration_For (Args ("version|--no-agent"));
                Verify_Audit : constant Improve.CLI.Invocation :=
                  Improve.CLI.Parse (Args ("audit|verify|bundle.json|--verification-key|release.pub"));
+               Approval : constant Improve.CLI.Invocation :=
+                 Improve.CLI.Parse
+                   (Args
+                      ("plan|approve|PLAN-000001|--revision|2|--content-sha256|" &
+                       "plan-content-sha256-v2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
             begin
                Assert
                  (Diff.Plan_Action = Improve.CLI.Diff_Plan and then Diff.Against_Revision = 1 and then
@@ -501,9 +506,17 @@ package body Improve_CLI_Test_Suite is
                   Agent.Has_Agent_Model_SHA256 and then Agent.Has_Progress and then
                   Agent.Progress = Improve.CLI.Progress_Always and then Agent_Config.Values.Agent_Enabled and then
                   To_String (Agent_Config.Values.Agent_Model) = "fixture" and then
+                  Approval.Plan_Action = Improve.CLI.Approve_Plan and then Approval.Revision = 2 and then
+                  Approval.Has_Content_SHA256 and then
                   not Disabled_Config.Values.Agent_Enabled,
                   "extended inspection and diagnostic options were not parsed");
                Must_Reject ("plan|diff|PLAN-000001|--revision|2", "requires --against-revision");
+               Must_Reject
+                 ("plan|approve|PLAN-000001|--revision|2", "--revision and --content-sha256 together");
+               Must_Reject
+                 ("plan|approve|PLAN-000001|--content-sha256|digest",
+                  "--revision and --content-sha256 together");
+               Must_Reject ("plan|show|PLAN-000001|--content-sha256|digest", "requires plan approve");
                Must_Reject ("tasks|--task|IMP-1|--severity|high", "accepted only");
                Must_Reject ("projects|--limit|2", "pagination");
                Must_Reject ("plan|--no-agent|--agent-model|fixture", "cannot be combined");

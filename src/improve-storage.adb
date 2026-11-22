@@ -606,7 +606,9 @@ function Save
      (Item     : in out Store;
       Plan_Id  : String;
       Revision : Positive;
-      Limits   : Persistence_Limits := Default_Persistence_Limits) is separate;
+      Limits   : Persistence_Limits := Default_Persistence_Limits;
+      Expected_Content_Fingerprint : String := "";
+      Require_Latest : Boolean := False) is separate;
 
    function Is_Approved
      (Item     : in out Store;

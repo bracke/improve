@@ -466,7 +466,7 @@ begin
                Project_Tools.Files.Write_Text_File (Root & "/README.md", "# End-to-end fixture" & ASCII.LF);
                Project_Tools.Files.Write_Text_File (Root & "/LICENSE", "MIT test fixture" & ASCII.LF);
                Ada_Quality.Storage.Open (Quality, Database);
-               Project := Ada_Quality.Storage.Add_Project (Quality, Root);
+               Project := Ada_Quality.Storage.Registry.Add_Project (Quality, Root);
                Ada_Quality.Storage.Close (Quality);
                Policy.Require_Clean_Worktree := False;
                Policy.Process_Timeout_Seconds := 60;

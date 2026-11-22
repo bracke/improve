@@ -67,6 +67,9 @@ function __improve_command_state --argument-names expected
             case '--revision'
                 set skip_next 1
                 continue
+            case '--content-sha256'
+                set skip_next 1
+                continue
             case '--against-revision'
                 set skip_next 1
                 continue
@@ -195,6 +198,9 @@ function __improve_option_state
                 set skip_next 1
                 continue
             case '--revision'
+                set skip_next 1
+                continue
+            case '--content-sha256'
                 set skip_next 1
                 continue
             case '--against-revision'
@@ -350,6 +356,8 @@ function __improve_option_state
             return 0
         case 'revision:plan:show'
             return 0
+        case 'revision:plan:approve'
+            return 0
         case 'revision:plan:diff'
             return 0
         case 'revision:plan:explain'
@@ -359,6 +367,10 @@ function __improve_option_state
         case 'revision:audit:export'
             return 0
         case 'revision:audit:verify'
+            return 0
+        case 'content-sha256:plan'
+            return 0
+        case 'content-sha256:plan:approve'
             return 0
         case 'against-revision:plan'
             return 0
@@ -454,6 +466,7 @@ complete -c improve -l color -r -a 'auto always never'
 complete -c improve -l progress -r -a 'auto always never'
 complete -c improve -l run -n '__improve_option_state run' -r
 complete -c improve -l revision -n '__improve_option_state revision' -r
+complete -c improve -l content-sha256 -n '__improve_option_state content-sha256' -r
 complete -c improve -l against-revision -n '__improve_option_state against-revision' -r
 complete -c improve -l task -n '__improve_option_state task' -r
 complete -c improve -l status -n '__improve_option_state status' -r -a "$improve_statuses"

@@ -272,6 +272,11 @@ package body Improve.CLI_Metadata is
            Required_Value, Plain_Value, Visible,
            [Improve.CLI.Plan_Command | Improve.CLI.Tasks_Command | Improve.CLI.Verify_Command |
             Improve.CLI.Audit_Command => True, others => False]),
+      Content_SHA256_Option =>
+        Make_Specification
+          ("--content-sha256", "", "complete plan-content fingerprint", "--content-sha256 DIGEST",
+           "help.opt.content_sha256", Required_Value, Plain_Value, Visible,
+           [Improve.CLI.Plan_Command => True, others => False]),
       Against_Revision_Option =>
         Make_Specification
           ("--against-revision", "", "earlier revision", "--against-revision NUMBER",
@@ -443,14 +448,17 @@ package body Improve.CLI_Metadata is
       case Context is
          when No_Operation =>
             return True;
-         when Plan_Create_Operation | Plan_Approve_Operation =>
-            return Option not in Revision_Option | Against_Revision_Option | Limit_Option | Cursor_Option;
-         when Plan_List_Operation =>
-            return Option not in Revision_Option | Against_Revision_Option;
-         when Plan_Show_Operation | Plan_Explain_Operation | Plan_Graph_Operation =>
+         when Plan_Create_Operation =>
+            return Option not in Revision_Option | Content_SHA256_Option | Against_Revision_Option |
+              Limit_Option | Cursor_Option;
+         when Plan_Approve_Operation =>
             return Option not in Against_Revision_Option | Limit_Option | Cursor_Option;
+         when Plan_List_Operation =>
+            return Option not in Revision_Option | Content_SHA256_Option | Against_Revision_Option;
+         when Plan_Show_Operation | Plan_Explain_Operation | Plan_Graph_Operation =>
+            return Option not in Content_SHA256_Option | Against_Revision_Option | Limit_Option | Cursor_Option;
          when Plan_Diff_Operation =>
-            return Option not in Limit_Option | Cursor_Option;
+            return Option not in Content_SHA256_Option | Limit_Option | Cursor_Option;
          when Audit_Export_Operation =>
             return Option /= Verification_Key_Option;
          when Audit_Verify_Operation =>

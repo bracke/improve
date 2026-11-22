@@ -75,6 +75,7 @@ package Improve.CLI is
       Agent_Model_SHA256 : Ada.Strings.Unbounded.Unbounded_String;
       Run_Id        : Natural := 0;
       Revision      : Natural := 0;
+      Content_SHA256 : Ada.Strings.Unbounded.Unbounded_String;
       Against_Revision : Natural := 0;
       Limit         : Natural := 0;
       Cursor        : Natural := 0;
@@ -98,6 +99,7 @@ package Improve.CLI is
       Has_Agent_Model_SHA256 : Boolean := False;
       Has_Run       : Boolean := False;
       Has_Revision  : Boolean := False;
+      Has_Content_SHA256 : Boolean := False;
       Has_Against_Revision : Boolean := False;
       Has_Limit     : Boolean := False;
       Has_Cursor    : Boolean := False;
@@ -132,6 +134,7 @@ package Improve.CLI is
    --  @field Agent_Model_SHA256 Invocation-local expected model digest override.
    --  @field Run_Id Explicit assessment identity, or zero.
    --  @field Revision Explicit immutable plan revision, or zero.
+   --  @field Content_SHA256 Exact complete plan-content fingerprint required for approval.
    --  @field Against_Revision Earlier revision used by plan diff, or zero.
    --  @field Limit Requested page size, or zero for the configured maximum.
    --  @field Cursor Stable result offset for a paged inspection.
@@ -155,6 +158,7 @@ package Improve.CLI is
    --  @field Has_Agent_Model_SHA256 Whether Agent_Model_SHA256 was supplied.
    --  @field Has_Run Whether Run_Id was supplied.
    --  @field Has_Revision Whether Revision was supplied.
+   --  @field Has_Content_SHA256 Whether Content_SHA256 was supplied.
    --  @field Has_Against_Revision Whether Against_Revision was supplied.
    --  @field Has_Limit Whether Limit was supplied.
    --  @field Has_Cursor Whether Cursor was supplied.

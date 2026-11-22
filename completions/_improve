@@ -31,6 +31,7 @@ improve_value_options+=(--color)
 improve_value_options+=(--progress)
 improve_value_options+=(--run)
 improve_value_options+=(--revision)
+improve_value_options+=(--content-sha256)
 improve_value_options+=(--against-revision)
 improve_value_options+=(--task)
 improve_value_options+=(--status)
@@ -114,12 +115,18 @@ if _improve_context_allowed \
   tasks \
   verify \
   plan:show \
+  plan:approve \
   plan:diff \
   plan:explain \
   plan:graph \
   audit:export \
   audit:verify; then
   improve_option_specs+=('--revision[plan revision]:value:')
+fi
+if _improve_context_allowed \
+  plan \
+  plan:approve; then
+  improve_option_specs+=('--content-sha256[complete plan-content fingerprint]:value:')
 fi
 if _improve_context_allowed \
   plan \

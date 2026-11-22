@@ -40,6 +40,11 @@ revision and `improve plan list --project PROJECT` lists stable plan identities.
 persisted-content fingerprint. Approval is idempotent for identical content and never transfers to a newer revision or
 to altered durable task or finding records.
 
+External coordinators must use
+`improve plan approve PLAN-ID --revision N --content-sha256 DIGEST`. The write transaction rejects a stale revision
+or mismatched complete-content fingerprint without recording approval. The legacy form remains available for attended
+approval of the latest revision.
+
 Historical plan and task state remains directly addressable. `plan show PLAN-ID --revision N` inspects an exact
 revision; `tasks --task IMP-ID --revision N` and `verify --task IMP-ID --revision N --run RUN` resolve the task through
 the persistent cross-revision index rather than substituting the plan's latest revision. Omitting `--revision` selects

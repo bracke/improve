@@ -71,6 +71,7 @@ package body Improve.Text is
      "en.help.opt.progress = Runtime progress: auto, always, or never" & LF &
      "en.help.opt.run = Completed assessment identity" & LF &
      "en.help.opt.revision = Immutable plan revision" & LF &
+     "en.help.opt.content_sha256 = Exact complete plan-content fingerprint" & LF &
      "en.help.opt.against_revision = Earlier revision for plan diff" & LF &
      "en.help.opt.task = Improve task identity" & LF &
      "en.help.opt.status = Task status filter" & LF &

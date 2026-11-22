@@ -187,6 +187,8 @@ package body Improve.JSON is
       Doc.Insert (Data, "plan_id", Doc.New_String (To_String (Value.Plan_Id)));
       Doc.Insert (Data, "revision", Doc.New_Integer (Long_Long_Integer (Value.Revision)));
       Doc.Insert (Data, "fingerprint", Doc.New_String (To_String (Value.Fingerprint)));
+      Doc.Insert
+        (Data, "content_sha256", Doc.New_String (Improve.Model.Plan_Content_Fingerprint (Value)));
       Doc.Insert (Data, "approved", Doc.New_Boolean (True));
       return Finish_Envelope (Doc, Context);
    end Plan_Approval;

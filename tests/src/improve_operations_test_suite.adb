@@ -6,6 +6,7 @@ with Ada_Quality.Checks;
 with Ada_Quality.Policy;
 with Ada_Quality.Reporting;
 with Ada_Quality.Storage;
+with Ada_Quality.Storage.Registry;
 with Ada_Quality.Types;
 with AUnit;
 with AUnit.Assertions;

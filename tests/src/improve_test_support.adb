@@ -6,6 +6,8 @@ with Ada.Strings.Wide_Wide_Unbounded;
 with Ada_Quality.Checks;
 with Ada_Quality.Finding_Identity;
 with Ada_Quality.Storage;
+with Ada_Quality.Storage.Assessments;
+with Ada_Quality.Storage.Registry;
 with AUnit.Assertions;
 with Database;
 with Database.Catalog;
@@ -176,9 +178,9 @@ package body Improve_Test_Support is
          "licenses = ""MIT""" & Character'Val (10) &
          "tags = [""test""]" & Character'Val (10));
       Ada_Quality.Storage.Open (Store, DB_Path);
-      Project := Ada_Quality.Storage.Add_Project (Store, Target);
+      Project := Ada_Quality.Storage.Registry.Add_Project (Store, Target);
       declare Source : constant String := Ada_Quality.Checks.Source_Fingerprint (Target); begin
-         Run := Ada_Quality.Storage.Start_Assessment (Store, Project, Source, "policy-a");
+         Run := Ada_Quality.Storage.Assessments.Start (Store, Project, Source, "policy-a");
          Value := Assessment_Fixture
            (Run, Project, Target, Source, "policy-a", "gnat-15.2.1", "fixture evidence for ");
       end;
@@ -198,9 +200,9 @@ package body Improve_Test_Support is
       Set_Result
         (Value, BLD_04, Blocked, Unknown, "toolchain unavailable",
          (Kind => Unavailable_Value, Reason => To_Unbounded_String ("toolchain probe unavailable")));
-      Run := Ada_Quality.Storage.Publish (Store, Value);
-      Later := Ada_Quality.Storage.Start_Assessment (Store, Project, "source-b", "policy-a");
-      Ada_Quality.Storage.Interrupt_Assessment (Store, Later, "fixture interruption");
+      Run := Ada_Quality.Storage.Assessments.Publish (Store, Value);
+      Later := Ada_Quality.Storage.Assessments.Start (Store, Project, "source-b", "policy-a");
+      Ada_Quality.Storage.Assessments.Interrupt (Store, Later, "fixture interruption");
       Ada_Quality.Storage.Close (Store);
       return
         (To_Unbounded_String (Directory), To_Unbounded_String (DB_Path), Project, Run, Later,
@@ -223,9 +225,9 @@ package body Improve_Test_Support is
          "version = ""0.1.0-dev""" & ASCII.LF &
          "licenses = ""MIT""" & ASCII.LF);
       Ada_Quality.Storage.Open (Store, To_String (Data.Database));
-      Project := Ada_Quality.Storage.Add_Project (Store, Target);
+      Project := Ada_Quality.Storage.Registry.Add_Project (Store, Target);
       declare Source : constant String := Ada_Quality.Checks.Source_Fingerprint (Target); begin
-         Run := Ada_Quality.Storage.Start_Assessment (Store, Project, Source, "policy-a");
+         Run := Ada_Quality.Storage.Assessments.Start (Store, Project, Source, "policy-a");
          Value := Assessment_Fixture
            (Run, Project, Target, Source, "policy-a", "gnat-15.2.1", "fixture evidence for ");
       end;
@@ -234,9 +236,9 @@ package body Improve_Test_Support is
          (Kind => Boolean_Value, Boolean_Data => False));
       Add_Finding
         (Value, STR_01, "manifest.invalid", High, "manifest is invalid", "alire.toml", 1);
-      Run := Ada_Quality.Storage.Publish (Store, Value);
-      Later := Ada_Quality.Storage.Start_Assessment (Store, Project, "interrupted-source", "policy-a");
-      Ada_Quality.Storage.Interrupt_Assessment (Store, Later, "fixture interruption");
+      Run := Ada_Quality.Storage.Assessments.Publish (Store, Value);
+      Later := Ada_Quality.Storage.Assessments.Start (Store, Project, "interrupted-source", "policy-a");
+      Ada_Quality.Storage.Assessments.Interrupt (Store, Later, "fixture interruption");
       Ada_Quality.Storage.Close (Store);
       return
         (Directory => Data.Directory, Database => Data.Database, Project => Project, Run => Run,
@@ -291,13 +293,13 @@ package body Improve_Test_Support is
       Run   : Natural := 0;
    begin
       Ada_Quality.Storage.Open (Store, Database);
-      Run := Ada_Quality.Storage.Start_Assessment
+      Run := Ada_Quality.Storage.Assessments.Start
         (Store, Project, Ada_Quality.Checks.Source_Fingerprint (Root), Ada_Quality.Policy.Fingerprint (Policy));
       declare
          Value : Ada_Quality.Types.Assessment := Ada_Quality.Checks.Assess (Project, Root, Policy);
       begin
          Value.Id := Run;
-         if Ada_Quality.Storage.Publish (Store, Value) /= Run then
+         if Ada_Quality.Storage.Assessments.Publish (Store, Value) /= Run then
             raise Program_Error with "real assessment publication changed its identity";
          end if;
       end;
@@ -307,7 +309,7 @@ package body Improve_Test_Support is
       when others =>
          if Ada_Quality.Storage.Is_Open (Store) then
             if Run > 0 then
-               Ada_Quality.Storage.Interrupt_Assessment
+               Ada_Quality.Storage.Assessments.Interrupt
                  (Store, Positive (Run), "end-to-end assessment aborted");
             end if;
             Ada_Quality.Storage.Close (Store);
@@ -331,7 +333,7 @@ package body Improve_Test_Support is
         (if Source = "" then Ada_Quality.Checks.Source_Fingerprint (To_String (Data.Target)) else Source);
    begin
       Ada_Quality.Storage.Open (Store, To_String (Data.Database));
-      Run := Ada_Quality.Storage.Start_Assessment (Store, Data.Project, Effective_Source, Policy);
+      Run := Ada_Quality.Storage.Assessments.Start (Store, Data.Project, Effective_Source, Policy);
       Value := Assessment_Fixture
         (Run, Data.Project, To_String (Data.Target), Effective_Source, Policy, Toolchain,
          "follow-up evidence for ");
@@ -358,7 +360,7 @@ package body Improve_Test_Support is
            (Value, SEC_01, "security.new-critical", Critical,
             "unrelated critical finding", "src/new_issue.adb", 1);
       end if;
-      Run := Ada_Quality.Storage.Publish (Store, Value);
+      Run := Ada_Quality.Storage.Assessments.Publish (Store, Value);
       Ada_Quality.Storage.Close (Store);
       return Run;
    end Publish_Followup;

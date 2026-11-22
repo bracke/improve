@@ -64,12 +64,13 @@
     },
     "plan": {
       "type": "object", "required": ["plan_id", "revision", "project_id", "project", "run_id",
-        "assessment_fingerprint", "working_source_fingerprint", "fingerprint", "planner", "agent_provider",
+        "assessment_fingerprint", "working_source_fingerprint", "fingerprint", "content_sha256", "planner", "agent_provider",
         "agent_model_sha256", "dry_run", "stored", "tasks"],
       "properties": { "plan_id": { "type": "string" }, "revision": { "$ref": "#/$defs/positive" },
         "project_id": { "$ref": "#/$defs/positive" }, "project": { "type": "string" },
         "run_id": { "$ref": "#/$defs/positive" }, "assessment_fingerprint": { "type": "string" },
         "working_source_fingerprint": { "type": "string" }, "fingerprint": { "type": "string" },
+        "content_sha256": { "type": "string", "pattern": "^plan-content-sha256-v2:[0-9a-f]{64}$" },
         "planner": { "type": "string" }, "agent_provider": { "type": "string" },
         "agent_model_sha256": { "type": "string", "oneOf": [
           { "const": "" }, { "pattern": "^[0-9a-f]{64}$" }
@@ -85,9 +86,11 @@
         "run_id": { "$ref": "#/$defs/positive" }, "task_count": { "$ref": "#/$defs/natural" },
         "fingerprint": { "type": "string" } }, "additionalProperties": false } },
         "next_cursor": { "type": "string" } }, "additionalProperties": false },
-    "approval": { "type": "object", "required": ["plan_id", "revision", "fingerprint", "approved"],
+    "approval": { "type": "object", "required": ["plan_id", "revision", "fingerprint", "content_sha256", "approved"],
       "properties": { "plan_id": { "type": "string" }, "revision": { "$ref": "#/$defs/positive" },
-        "fingerprint": { "type": "string" }, "approved": { "const": true } }, "additionalProperties": false },
+        "fingerprint": { "type": "string" },
+        "content_sha256": { "type": "string", "pattern": "^plan-content-sha256-v2:[0-9a-f]{64}$" },
+        "approved": { "const": true } }, "additionalProperties": false },
     "comparison": { "type": "object", "required": ["plan_id", "from_revision", "to_revision", "changed", "reasons"],
       "properties": { "plan_id": { "type": "string" }, "from_revision": { "$ref": "#/$defs/positive" },
         "to_revision": { "$ref": "#/$defs/positive" }, "changed": { "type": "boolean" },

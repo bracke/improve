@@ -230,13 +230,17 @@ package Improve.Storage is
      (Item     : in out Store;
       Plan_Id  : String;
       Revision : Positive;
-      Limits   : Persistence_Limits := Default_Persistence_Limits);
+      Limits   : Persistence_Limits := Default_Persistence_Limits;
+      Expected_Content_Fingerprint : String := "";
+      Require_Latest : Boolean := False);
    --  Append an idempotent approval for one exact immutable plan revision.
    --  Approval never transfers to a different revision or fingerprint.
    --  @param Item Writable store.
    --  @param Plan_Id Stable plan identity.
    --  @param Revision Exact immutable revision to approve.
    --  @param Limits Hard reconstruction limits.
+   --  @param Expected_Content_Fingerprint Required complete content fingerprint, or empty for legacy approval.
+   --  @param Require_Latest Reject unless Revision is the latest revision in the approval transaction.
 
    function Is_Approved
      (Item     : in out Store;

@@ -4,7 +4,8 @@ with Improve.CLI;
 private package Improve.CLI_Metadata is
    type Option_Kind is
      (Config_Option, Database_Option, State_Option, Project_Option, Format_Option, Color_Option,
-      Progress_Option, Run_Option, Revision_Option, Against_Revision_Option, Task_Option, Status_Option,
+      Progress_Option, Run_Option, Revision_Option, Content_SHA256_Option, Against_Revision_Option,
+      Task_Option, Status_Option,
       Indicator_Option, Severity_Option, Path_Option, Limit_Option, Cursor_Option, Signing_Key_Option,
       Verification_Key_Option, Agent_Model_Option, Agent_Model_Path_Option, Agent_Model_SHA256_Option,
       No_Agent_Option, Dry_Run_Option, Release_Option, All_Option, Verbose_Option, Quiet_Option,

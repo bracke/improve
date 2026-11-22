@@ -256,9 +256,9 @@ begin
             Initialize_Crate (Right_Path, "right_shared");
             Initialize_Crate (Empty_Path, "empty_project");
             Ada_Quality.Storage.Open (Writer, To_String (Data.Database));
-            Empty_Id := Ada_Quality.Storage.Add_Project (Writer, Empty_Path);
-            Left_Id := Ada_Quality.Storage.Add_Project (Writer, Left_Path);
-            Right_Id := Ada_Quality.Storage.Add_Project (Writer, Right_Path);
+            Empty_Id := Ada_Quality.Storage.Registry.Add_Project (Writer, Empty_Path);
+            Left_Id := Ada_Quality.Storage.Registry.Add_Project (Writer, Left_Path);
+            Right_Id := Ada_Quality.Storage.Registry.Add_Project (Writer, Right_Path);
             Assert (Left_Id /= Right_Id, "distinct project registrations reused an identity");
             Ada_Quality.Storage.Close (Writer);
             Improve.Source.Open (Store, To_String (Data.Database));

@@ -5,6 +5,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Ada_Quality.Reporting;
 with Ada_Quality.Storage;
+with Ada_Quality.Storage.Registry;
 with Ada_Quality.Types;
 with AUnit;
 with AUnit.Assertions;

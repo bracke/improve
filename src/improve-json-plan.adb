@@ -13,6 +13,8 @@ begin
    Doc.Insert (Data, "assessment_fingerprint", Doc.New_String (To_String (Value.Baseline.Evidence_Id)));
    Doc.Insert (Data, "working_source_fingerprint", Doc.New_String (To_String (Value.Working_Source_Id)));
    Doc.Insert (Data, "fingerprint", Doc.New_String (To_String (Value.Fingerprint)));
+   Doc.Insert
+     (Data, "content_sha256", Doc.New_String (Improve.Model.Plan_Content_Fingerprint (Value)));
    Doc.Insert (Data, "planner", Doc.New_String (To_String (Value.Planner_Id)));
    Doc.Insert (Data, "agent_provider", Doc.New_String (To_String (Value.Agent_Provider_Id)));
    Doc.Insert (Data, "agent_model_sha256", Doc.New_String (To_String (Value.Agent_Model_SHA256)));

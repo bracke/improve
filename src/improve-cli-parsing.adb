@@ -154,6 +154,9 @@ package body Improve.CLI.Parsing is
                   when Constraint_Error =>
                      Fail ("--revision value is out of range");
                end;
+            when Improve.CLI_Metadata.Content_SHA256_Option =>
+               Once (Result.Has_Content_SHA256, Option);
+               Result.Content_SHA256 := To_Unbounded_String (Value_Of (Option, Inline, Has_Inline));
             when Improve.CLI_Metadata.Against_Revision_Option =>
                Once (Result.Has_Against_Revision, Option);
                declare
@@ -342,7 +345,12 @@ package body Improve.CLI.Parsing is
            (Improve.CLI_Metadata.Revision_Option, Result.Command, Context) or else
          (Result.Command = Tasks_Command and then not Result.Has_Task))
       then
-         Fail ("--revision requires plan show, tasks --task, or verify");
+         Fail ("--revision requires plan show, plan approve, plan diff, tasks --task, or verify");
+      elsif Result.Has_Content_SHA256 and then
+        not Improve.CLI_Metadata.Accepted_In_Context
+          (Improve.CLI_Metadata.Content_SHA256_Option, Result.Command, Context)
+      then
+         Fail ("--content-sha256 requires plan approve");
       elsif Result.Dry_Run and then
         not Improve.CLI_Metadata.Accepted_By_Command (Improve.CLI_Metadata.Dry_Run_Option, Result.Command)
       then
@@ -412,6 +420,10 @@ package body Improve.CLI.Parsing is
         (not Result.Has_Revision or else not Result.Has_Against_Revision)
       then
          Fail ("plan diff requires --against-revision and --revision");
+      elsif Result.Command = Plan_Command and then Result.Plan_Action = Approve_Plan and then
+        Result.Has_Revision /= Result.Has_Content_SHA256
+      then
+         Fail ("plan approve requires --revision and --content-sha256 together");
       elsif Result.Command in Findings_Command | Refresh_Command and then not Result.Has_Project then
          Fail (Name (Result.Command) & " requires --project");
       elsif Result.Command = Tasks_Command and then not Result.Has_Project and then not Result.Has_Task then
