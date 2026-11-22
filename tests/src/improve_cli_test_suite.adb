@@ -1,30 +1,14 @@
-with Ada.Exceptions;
-with Ada.Environment_Variables;
-with Ada.Real_Time;
-with Ada.Strings.Fixed;
-with Ada.Strings.Unbounded;
-with AUnit;
-with AUnit.Assertions;
-with AUnit.Simple_Test_Cases;
-with Improve.CLI;
-with Improve.Config;
-with Improve.Presentation;
-with Improve.Presentation.Testing;
-with Improve.Results;
-with Improve.State;
-with Improve.Tasks;
-with Project_Tools.Files;
-with Project_Tools.Processes;
-with Project_Tools.Test_Fixtures;
+with Ada.Exceptions, Ada.Environment_Variables, Ada.Real_Time, Ada.Strings.Fixed, Ada.Strings.Unbounded;
+with AUnit, AUnit.Assertions, AUnit.Simple_Test_Cases;
+with Improve.CLI, Improve.Config, Improve.Presentation;
+with Improve.Presentation.Testing, Improve.Results, Improve.State, Improve.Tasks;
+with Project_Tools.Files, Project_Tools.Processes, Project_Tools.Test_Fixtures;
 with Terminal_Styles;
 package body Improve_CLI_Test_Suite is
    use Ada.Strings.Unbounded;
    use AUnit.Assertions;
-   use type Improve.CLI.Command_Kind;
-   use type Improve.CLI.Plan_Operation;
-   use type Improve.CLI.Progress_Mode;
-   use type Improve.Config.Color_Mode;
-   use type Improve.Config.Output_Format;
+   use type Improve.CLI.Command_Kind, Improve.CLI.Plan_Operation, Improve.CLI.Progress_Mode;
+   use type Improve.Config.Color_Mode, Improve.Config.Output_Format;
    use type Terminal_Styles.Color_Policy;
    type Test_Id is
      (Parse_Plan, Reject_Duplicate, Reject_Conflict, Reject_Missing_Project, Reject_Command_Option,

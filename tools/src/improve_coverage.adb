@@ -7,7 +7,7 @@ with Ada.Text_IO;
 with Ada_Quality.Checks;
 with Ada_Quality.Coverage;
 with Hostkit.Fs;
-with Improve;
+with Improve_Coverage_Notes;
 with Improve_Coverage_Units;
 with Improve_Overlay_Identities;
 with Project_Tools.Files;
@@ -41,6 +41,7 @@ procedure Improve_Coverage is
    Initial_Overlay_3_Identity    : Unbounded_String;
    Covered : Natural := 0;
    Total   : Natural := 0;
+   File_Details : Unbounded_String;
 
    function Trim (Value : Natural) return String is
      (Ada.Strings.Fixed.Trim (Natural'Image (Value), Ada.Strings.Both));
@@ -51,11 +52,6 @@ procedure Improve_Coverage is
    begin
       return (if Aggregate = 0 then Text else Text (Text'First .. Aggregate - 1));
    end Per_File_Output;
-
-   function Is_Reviewed_Empty_Namespace
-     (Unit : Ada_Quality.Coverage.Production_Unit) return Boolean is
-     (To_String (Unit.Stem) = "improve-operations" and then
-      Length (Unit.Body_Path) = 0);
 
    procedure Fail (Message : String) is
    begin
@@ -161,10 +157,11 @@ begin
                      Project_Tools.Processes.Argument ("-o"),
                      Project_Tools.Processes.Argument (Object_Dir),
                      Project_Tools.Processes.Argument (Project_Tools.Files.Join (Object_Dir, Object_Name))]));
+            Notes_Run : constant Project_Tools.Processes.Captured_Process := Improve_Coverage_Notes.Read
+              (Alr, Scratch, Project_Tools.Files.Join (Object_Dir, Object_Name), Object_Name);
             Output : constant String := Per_File_Output (To_String (Run.Output));
             Unit_Covered : Natural := 0;
             Unit_Total   : Natural := 0;
-            Has_Record   : Boolean := False;
 
             procedure Include (Path : Unbounded_String) is
                Summary : Project_Tools.Gcov.Coverage_Summary;
@@ -177,7 +174,6 @@ begin
                Summary := Project_Tools.Gcov.Parse_Lines_Executed_Output (Output, To_String (Path));
                Unit_Covered := Unit_Covered + Project_Tools.Gcov.Covered_Lines (Summary);
                Unit_Total := Unit_Total + Project_Tools.Gcov.Total_Lines (Summary);
-               Has_Record := True;
             end Include;
          begin
             if not Project_Tools.Files.File_Exists
@@ -186,19 +182,23 @@ begin
                Fail ("instrumented data is missing for " & To_String (Unit.Stem));
             end if;
             if Run.Status /= 0 then Fail ("gcov failed for " & Object_Name); end if;
+            if Notes_Run.Status /= 0 then Fail ("gcov-dump failed for " & Object_Name); end if;
+            if not Ada_Quality.Coverage.Has_Complete_Source_Records
+              (Output, To_String (Notes_Run.Output), Unit)
+            then
+               Fail ("gcov output is missing a production source in unit " & To_String (Unit.Stem));
+            end if;
             Include (Unit.Body_Path);
             Include (Unit.Spec_Path);
             for Path of Unit.Subunit_Paths loop
                Include (Path);
             end loop;
-            --  GNAT emits no source record for an empty namespace specification.
-            --  Keep this exception explicit so a new spec-only implementation
-            --  cannot silently disappear from the coverage denominator.
-            if not Has_Record and then not Is_Reviewed_Empty_Namespace (Unit) then
-               Fail ("gcov output is incomplete for " & To_String (Unit.Stem));
-            end if;
             Covered := Covered + Unit_Covered;
             Total := Total + Unit_Total;
+            Append
+              (File_Details,
+               "file_" & To_String (Unit.Stem) & "_covered=" & Trim (Unit_Covered) & ASCII.LF &
+               "file_" & To_String (Unit.Stem) & "_total=" & Trim (Unit_Total) & ASCII.LF);
             Ada.Text_IO.Put_Line
               ("  " & To_String (Unit.Stem) & " " & Trim (Unit_Covered) & "/" & Trim (Unit_Total));
          end;
@@ -224,8 +224,8 @@ begin
                   Project_Tools.Processes.Argument ("--"),
                   Project_Tools.Processes.Argument ("gnatls"),
                   Project_Tools.Processes.Argument ("--version")]));
-         Digest : constant String := Improve.Stable_Digest (To_String (Toolchain.Output));
-         Separator : constant Natural := Ada.Strings.Fixed.Index (Digest, ":");
+         Toolchain_Fingerprint : constant String :=
+           Ada_Quality.Checks.Toolchain_Fingerprint (To_String (Toolchain.Output));
          Evidence_Dir : constant String := Project_Tools.Files.Join (Root, "coverage");
          Evidence : constant String := Project_Tools.Files.Join (Evidence_Dir, "gcov-summary.txt");
          Staged_Evidence : constant String := Evidence & ".improve.tmp";
@@ -234,7 +234,8 @@ begin
            "covered=" & Trim (Covered) & ASCII.LF &
            "total=" & Trim (Total) & ASCII.LF &
            "complete=true" & ASCII.LF &
-           "inventory=gcov-production-lines-v2" & ASCII.LF &
+           "inventory=gcov-production-lines-v3" & ASCII.LF &
+           "excluded_ada_quality_coverage=coverage-driver" & ASCII.LF &
            "source_fingerprint=" & To_String (Initial_Source_Fingerprint) & ASCII.LF &
            "overlay_1_fingerprint=" & To_String (Initial_Overlay_1_Fingerprint) & ASCII.LF &
            "overlay_1_identity=" & To_String (Initial_Overlay_1_Identity) & ASCII.LF &
@@ -242,7 +243,8 @@ begin
            "overlay_2_identity=" & To_String (Initial_Overlay_2_Identity) & ASCII.LF &
            "overlay_3_fingerprint=" & To_String (Initial_Overlay_3_Fingerprint) & ASCII.LF &
            "overlay_3_identity=" & To_String (Initial_Overlay_3_Identity) & ASCII.LF &
-           "toolchain_fingerprint=" & Digest (Separator + 1 .. Digest'Last) & ASCII.LF;
+           "toolchain_fingerprint=" & Toolchain_Fingerprint & ASCII.LF &
+           To_String (File_Details);
 
          procedure Discard_Staged_Evidence is
          begin
@@ -268,7 +270,9 @@ begin
                Overlay_Fingerprint (Project_Overlay_3));
          end Require_Inputs_Unchanged;
       begin
-         if Toolchain.Status /= 0 then Fail ("GNAT toolchain identity is unavailable"); end if;
+         if Toolchain.Status /= 0 or else Toolchain_Fingerprint'Length = 0 then
+            Fail ("GNAT toolchain identity is unavailable");
+         end if;
          if not Project_Tools.Files.Directory_Exists (Evidence_Dir) then
             Ada.Directories.Create_Directory (Evidence_Dir);
          end if;

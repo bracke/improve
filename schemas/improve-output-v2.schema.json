@@ -64,7 +64,8 @@
     },
     "plan": {
       "type": "object", "required": ["plan_id", "revision", "project_id", "project", "run_id",
-        "assessment_fingerprint", "working_source_fingerprint", "fingerprint", "content_sha256", "planner", "agent_provider",
+        "assessment_fingerprint", "working_source_fingerprint", "fingerprint", "content_sha256",
+        "planner", "agent_provider",
         "agent_model_sha256", "dry_run", "stored", "tasks"],
       "properties": { "plan_id": { "type": "string" }, "revision": { "$ref": "#/$defs/positive" },
         "project_id": { "$ref": "#/$defs/positive" }, "project": { "type": "string" },
@@ -100,7 +101,9 @@
         "required": ["name", "status", "detail"], "properties": { "name": { "type": "string" },
           "status": { "enum": ["pass", "warning", "fail"] }, "detail": { "type": "string" } },
         "additionalProperties": false } } }, "additionalProperties": false },
-    "publication": { "type": "object", "required": ["plan_id", "revision", "content_sha256", "task_kind", "dry_run", "tasks"], "properties": {
+    "publication": { "type": "object", "required": [
+      "plan_id", "revision", "content_sha256", "task_kind", "dry_run", "tasks"
+    ], "properties": {
       "plan_id": { "type": "string" }, "revision": { "$ref": "#/$defs/positive" },
       "content_sha256": { "type": "string", "pattern": "^plan-content-sha256-v2:[0-9a-f]{64}$" },
       "task_kind": { "type": "string" }, "dry_run": { "type": "boolean" },

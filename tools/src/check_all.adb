@@ -167,7 +167,8 @@ begin
    Check.Require_Text ("tests/alire.release.toml", "version = ""0.1.0""");
    Check.Require_Text ("tests/alire.release.toml", "improve = { path = "".."" }");
    Check.Require_Text ("coverage/gcov-summary.txt", "complete=true");
-   Check.Require_Text ("coverage/gcov-summary.txt", "inventory=gcov-production-lines-v2");
+   Check.Require_Text ("coverage/gcov-summary.txt", "inventory=gcov-production-lines-v3");
+   Check.Require_Text ("coverage/gcov-summary.txt", "excluded_ada_quality_coverage=coverage-driver");
    Validate_Overlay_Identity_Parser;
    Improve_Check_All_Support.Validate_Dependency_Lock (Failed);
    Improve_CI_Checks.Validate_Action_Pins;
