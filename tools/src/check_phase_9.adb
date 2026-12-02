@@ -145,6 +145,16 @@ begin
          raise Program_Error with "GNATdoc public API audit emitted diagnostics";
       end if;
    end;
+   --  GNATprove speed. -j0 uses every core (gnatprove defaults to one).
+   --  Z3 goes first: it settles the nonlinear-arithmetic checks CVC5 can
+   --  spend thousands of steps on, and CVC5 still follows for the rest;
+   --  Alt-Ergo stays last, where its fast failures cost nothing.
+   --  --memcached-server=file:<dir> (no server involved) keeps every proved
+   --  result in proof/obj/gnatprove-cache (improve_spark.gpr's object dir) and
+   --  reuses it on later runs, so after an edit only the touched checks are
+   --  proved again; CI saves and restores that folder between runs. The path
+   --  must be absolute and must exist.
+   Ada.Directories.Create_Path (Project_Tools.Files.Join (Root, "proof/obj/gnatprove-cache"));
    Project_Tools.Processes.Run
      ("GNATprove digest proof", Root, Alr,
       Project_Tools.Processes.Arguments
@@ -155,7 +165,10 @@ begin
           Project_Tools.Processes.Argument ("improve_spark.gpr"),
           Project_Tools.Processes.Argument ("--mode=prove"),
           Project_Tools.Processes.Argument ("--level=2"),
-          Project_Tools.Processes.Argument ("-j1")]));
+          Project_Tools.Processes.Argument ("-j0"),
+          Project_Tools.Processes.Argument ("--prover=z3,cvc5,altergo"),
+          Project_Tools.Processes.Argument
+            ("--memcached-server=file:" & Project_Tools.Files.Join (Root, "proof/obj/gnatprove-cache"))]));
    Project_Tools.Processes.Run
      ("production coverage", Root, Project_Tools.Files.Join (Tools, "improve_coverage"),
       Project_Tools.Processes.No_Arguments);
