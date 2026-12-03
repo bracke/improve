@@ -50,7 +50,7 @@ cryptolib = "*"
 
 [[actions]]
 type = "test"
-command = ["gprbuild", "-P", "tools/improve_tools.gpr", "-p", "-j1"]
+command = ["alr", "exec", "--", "gprbuild", "-P", "tools/improve_tools.gpr", "-p", "-j1"]
 
 [[actions]]
 type = "test"

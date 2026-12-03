@@ -28,6 +28,7 @@ tools/bin/check_phase_9
 ```
 
 `alr test` and CI invoke the same Ada entry point.
+The test action builds its Ada tools through `alr exec --`, preserving the declared toolchain and dependency paths.
 
 After the candidate is committed, run `tools/bin/check_release_candidate`. This second gate first requires a clean Git
 worktree, copies only release source to a temporary directory, activates the pin-free root and test manifests, performs
