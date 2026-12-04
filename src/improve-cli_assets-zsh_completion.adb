@@ -95,7 +95,7 @@ begin
    Append (Result, "_arguments -C \" & LF);
    Append (Result, "  ""1:command:($improve_commands)"" \" & LF);
    Append (Result, "  $improve_option_specs \" & LF);
-   Append (Result, "  '*::argument:->arguments'" & LF);
+   Append (Result, "  '*:argument:->arguments'" & LF);
    Append (Result, "if [[ $state == arguments ]]; then" & LF);
    Append (Result, "  case ""$command"" in" & LF);
    for Command in Improve.CLI.Command_Kind loop

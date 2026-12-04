@@ -16,11 +16,9 @@ package body Improve_CLI_Test_Suite is
       Quiet_Smoke, Verbose_Smoke, Config_Smoke, Extended_Parse, Assets_Smoke, Invalid_Smoke);
    type Case_Test (Id : Test_Id) is new AUnit.Simple_Test_Cases.Test_Case with null record;
    type Case_Access is access all Case_Test;
-
    overriding procedure Run_Test (Item : in out Case_Test);
    overriding function Name (Item : Case_Test) return AUnit.Message_String is
      (AUnit.Format ("IMP_" & Test_Id'Image (Item.Id)));
-
    function Args (Text : String) return Improve.CLI.String_Vectors.Vector is
       Result : Improve.CLI.String_Vectors.Vector;
       Start  : Positive := Text'First;
@@ -119,7 +117,6 @@ package body Improve_CLI_Test_Suite is
            Ada.Strings.Fixed.Index (Output, "collision:bash") = 0;
       end;
    end Fish_Completion_Valid;
-
    function Zsh_Completion_Valid (Script : String) return Boolean is
       Path : constant String := Project_Tools.Processes.Locate_Command ("zsh");
       Required : constant Boolean :=
@@ -147,14 +144,16 @@ package body Improve_CLI_Test_Suite is
                            "zpty -w improve_probe 'fpath=(" & Root & " $fpath); autoload -Uz compinit; " &
                            "compinit -i -D; setopt AUTO_LIST LIST_AMBIGUOUS'" & ASCII.LF &
                            "zpty -r improve_probe chunk '*IMPROVE_READY*' || exit 1" & ASCII.LF &
-                           "zpty -w improve_probe $'improve plan \t\t\n'" & ASCII.LF &
-                           "zpty -r improve_probe chunk '*IMPROVE_READY*' || exit 1" & ASCII.LF &
+                           "zpty -w improve_probe $'improve plan \t\t\nprint -r -- IMPROVE_PLAN_DONE\n'" & ASCII.LF &
+                           "zpty -r improve_probe chunk '*IMPROVE_PLAN_DONE*' || exit 1" & ASCII.LF &
                            "print -r -- ""$chunk""" & ASCII.LF &
-                           "zpty -w improve_probe $'improve config --s\t\t\n'" & ASCII.LF &
-                           "zpty -r improve_probe chunk '*IMPROVE_READY*' || exit 1" & ASCII.LF &
+                           "zpty -w improve_probe $'improve config --s\t\t\n" &
+                           "print -r -- IMPROVE_CONFIG_DONE\n'" & ASCII.LF &
+                           "zpty -r improve_probe chunk '*IMPROVE_CONFIG_DONE*' || exit 1" & ASCII.LF &
                            "print -r -- ""$chunk""" & ASCII.LF &
-                           "zpty -w improve_probe $'improve audit verify --s\t\t\n'" & ASCII.LF &
-                           "zpty -r improve_probe chunk '*IMPROVE_READY*' || exit 1" & ASCII.LF &
+                           "zpty -w improve_probe $'improve audit verify --s\t\t\n" &
+                           "print -r -- IMPROVE_AUDIT_DONE\n'" & ASCII.LF &
+                           "zpty -r improve_probe chunk '*IMPROVE_AUDIT_DONE*' || exit 1" & ASCII.LF &
                            "print -r -- ""$chunk""" & ASCII.LF &
                            "zpty -w improve_probe exit")]),
                     Err_To_Out => True);
@@ -177,7 +176,6 @@ package body Improve_CLI_Test_Suite is
          end;
       end;
    end Zsh_Completion_Valid;
-
    procedure Check_Styling_Concurrency is
       protected type Start_Gate is
          procedure Open;
@@ -569,27 +567,31 @@ package body Improve_CLI_Test_Suite is
             begin
                Assert
                  (Completion.Exit_Code = 0 and then
-                  Ada.Strings.Fixed.Index (To_String (Completion.Output), "complete -F") > 0 and then
-                  Ada.Strings.Fixed.Index (To_String (Zsh.Output), "#compdef") > 0 and then
-                  Ada.Strings.Fixed.Index (To_String (Fish.Output), "complete -c") > 0 and then
-                  Manpage.Exit_Code = 0 and then
-                  Ada.Strings.Fixed.Index (To_String (Manpage.Output), ".TH IMPROVE") > 0 and then
-                  To_String (Completion.Output) =
-                    Project_Tools.Files.Read_Raw_File (Root_Prefix & "completions/improve.bash") and then
-                  To_String (Zsh.Output) =
-                    Project_Tools.Files.Read_Raw_File (Root_Prefix & "completions/_improve") and then
-                  To_String (Fish.Output) =
-                    Project_Tools.Files.Read_Raw_File (Root_Prefix & "completions/improve.fish") and then
-                  To_String (Manpage.Output) =
-                    Project_Tools.Files.Read_Raw_File (Root_Prefix & "docs/improve.1") and then
-                  Ada.Strings.Fixed.Index (Zsh_Text, "--against-revision") > 0 and then
+                  Ada.Strings.Fixed.Index (Bash_Text, "complete -F") > 0 and then
+                  Ada.Strings.Fixed.Index (Zsh_Text, "#compdef") > 0 and then
+                  Ada.Strings.Fixed.Index (Fish_Text, "complete -c") > 0 and then
+                  Manpage.Exit_Code = 0 and then Ada.Strings.Fixed.Index
+                    (To_String (Manpage.Output), ".TH IMPROVE") > 0,
+                  "CLI asset generation failed or omitted its shell/manpage marker");
+               Assert
+                 (Bash_Text = Project_Tools.Files.Read_Raw_File (Root_Prefix & "completions/improve.bash") and then
+                  Zsh_Text = Project_Tools.Files.Read_Raw_File (Root_Prefix & "completions/_improve") and then
+                  Fish_Text = Project_Tools.Files.Read_Raw_File (Root_Prefix & "completions/improve.fish") and then
+                  To_String (Manpage.Output) = Project_Tools.Files.Read_Raw_File (Root_Prefix & "docs/improve.1"),
+                  "generated CLI assets drifted from committed artifacts");
+               Assert
+                 (Ada.Strings.Fixed.Index (Zsh_Text, "--against-revision") > 0 and then
                   Ada.Strings.Fixed.Index (Fish_Text, "-l against-revision") > 0 and then
                   Ada.Strings.Fixed.Index (Zsh_Text, "--dry-run") > 0 and then
-                  Ada.Strings.Fixed.Index (Fish_Text, "-l dry-run") > 0 and then
-                  Zsh_Syntax_Valid and then Fish_Syntax_Valid and then
-                  Zsh_Behavior_Valid and then Fish_Behavior_Valid and then
-                  Ada.Strings.Fixed.Index (To_String (Markdown.Output), "# Improve version") = 1,
-                  "generated CLI assets drifted from committed artifacts or Markdown output is invalid");
+                  Ada.Strings.Fixed.Index (Fish_Text, "-l dry-run") > 0,
+                  "generated shell completions omitted revision or dry-run options");
+               Assert
+                 (Zsh_Syntax_Valid and then Fish_Syntax_Valid,
+                  "generated shell completion failed syntax validation");
+               Assert (Zsh_Behavior_Valid, "generated Zsh completion failed behavioral validation");
+               Assert (Fish_Behavior_Valid, "generated Fish completion failed behavioral validation");
+               Assert (Ada.Strings.Fixed.Index (To_String (Markdown.Output), "# Improve version") = 1,
+                       "Markdown version output omitted its heading");
                Assert
                  (Bash_Path /= "" and then Probe.Status = 0 and then
                   Ada.Strings.Fixed.Index (To_String (Probe.Output), "plan:list") > 0 and then

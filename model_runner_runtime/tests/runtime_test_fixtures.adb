@@ -4,6 +4,8 @@ with Ada.Strings.Unbounded;
 with Ada_Quality.Checks;
 with Ada_Quality.Finding_Identity;
 with Ada_Quality.Storage;
+with Ada_Quality.Storage.Assessments;
+with Ada_Quality.Storage.Registry;
 with Ada_Quality.Types;
 with Project_Tools.Files;
 
@@ -26,11 +28,11 @@ package body Runtime_Test_Fixtures is
          "version = ""0.1.0-dev""" & ASCII.LF &
          "licenses = ""MIT""" & ASCII.LF);
       Ada_Quality.Storage.Open (Store, Database);
-      Project := Ada_Quality.Storage.Add_Project (Store, Target);
+      Project := Ada_Quality.Storage.Registry.Add_Project (Store, Target);
       declare
          Source : constant String := Ada_Quality.Checks.Source_Fingerprint (Target);
       begin
-         Run := Ada_Quality.Storage.Start_Assessment (Store, Project, Source, "runtime-policy");
+         Run := Ada_Quality.Storage.Assessments.Start (Store, Project, Source, "runtime-policy");
          Value.Id := Run;
          Value.Project_Id := Project;
          Value.Project_Path := To_Unbounded_String (Target);
@@ -71,7 +73,7 @@ package body Runtime_Test_Fixtures is
                     (STR_01, "runtime.fixture", "alire.toml", "exercise model-assisted remediation"))));
          Value.Results.Replace_Element (Index, Result);
       end;
-      if Ada_Quality.Storage.Publish (Store, Value) /= Run then
+      if Ada_Quality.Storage.Assessments.Publish (Store, Value) /= Run then
          raise Program_Error with "runtime fixture assessment identity changed";
       end if;
       Ada_Quality.Storage.Close (Store);

@@ -219,7 +219,7 @@ fi
 _arguments -C \
   "1:command:($improve_commands)" \
   $improve_option_specs \
-  '*::argument:->arguments'
+  '*:argument:->arguments'
 if [[ $state == arguments ]]; then
   case "$command" in
     plan) _values 'argument' list show approve diff explain graph ;;
