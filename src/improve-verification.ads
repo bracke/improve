@@ -42,4 +42,17 @@ package Improve.Verification is
    --  @param Task_Id Optional Improve task identity filter.
    --  @param Previously_Verified Task identities previously verified successfully.
    --  @return Independent verification report.
+private
+   function Evaluate_Subject
+     (Plan : Improve.Model.Plan_Revision; Current : Improve.Source.Selection; Settings : Policy;
+      Task_Id : String; Previously_Verified : Improve.Model.UString_Vectors.Vector;
+      Allow_Candidate : Boolean) return Report;
+   --  Shared independent comparison engine; the candidate child retains a distinct preliminary output type.
+   --  @param Plan Validated immutable originating plan.
+   --  @param Current Completed source-scoped measurement evidence.
+   --  @param Settings Trusted comparison policy and evidence limits.
+   --  @param Task_Id Explicit task filter, or empty for registered aggregate verification.
+   --  @param Previously_Verified Prior authoritative task conclusions.
+   --  @param Allow_Candidate True only for the separate preliminary candidate entry point.
+   --  @return Independent comparison; callers retain the appropriate authoritative or preliminary scope.
 end Improve.Verification;

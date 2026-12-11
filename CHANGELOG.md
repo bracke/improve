@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add read-only preliminary candidate verification with exact plan, task, native execution and assessment bindings.
+- Keep immutable candidate results separate from authoritative remediation verification and registered quality history.
+
 ## 0.1.0 — 2026-11-03
 
 - Add deterministic plan revision diff and explanation commands over provenance, evidence, and task contracts.

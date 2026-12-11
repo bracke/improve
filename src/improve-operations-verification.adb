@@ -7,6 +7,11 @@ with Improve.Source;
 with Improve.State;
 with Improve.Storage;
 with Improve.Verification;
+with Improve.Candidate_Sources;
+with Improve.Publication_Authorization;
+with Improve.Source.Candidates;
+with Improve.Workflow;
+with Ada_Quality.Operation_Inputs;
 
 package body Improve.Operations.Verification is
    use Ada.Strings.Unbounded;
@@ -173,4 +178,10 @@ package body Improve.Operations.Verification is
          end;
       end;
    end Run;
+
+   function Run_Candidate
+     (State_Path, Quality_Path, Native_Runner : String;
+      Expected : Improve.Verification.Candidates.Acceptance_Contract;
+      Inherited_Policy : Ada_Quality.Policy.Quality_Policy;
+      Settings : Improve.Config.Settings) return Improve.Verification.Candidates.Preliminary_Report is separate;
 end Improve.Operations.Verification;

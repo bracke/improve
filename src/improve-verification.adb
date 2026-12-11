@@ -132,13 +132,13 @@ package body Improve.Verification is
          when Improve.Model.Verified => 1,
          when others => 0);
 
-   function Evaluate
+   function Evaluate_Subject
      (Plan     : Improve.Model.Plan_Revision;
       Current  : Improve.Source.Selection;
       Settings : Policy;
-      Task_Id  : String := "";
-      Previously_Verified : Improve.Model.UString_Vectors.Vector :=
-        Improve.Model.UString_Vectors.Empty_Vector) return Report is
+      Task_Id  : String;
+      Previously_Verified : Improve.Model.UString_Vectors.Vector;
+      Allow_Candidate : Boolean) return Report is
       Result : Report;
       Current_Findings : constant Improve.Model.Finding_Vectors.Vector :=
         Improve.Findings.Normalize
@@ -180,6 +180,9 @@ package body Improve.Verification is
          end if;
       end Set_Complete_Outcomes;
    begin
+      if Current.Assessment.Run.Candidate_Source and then not Allow_Candidate then
+         raise Data_Error with "candidate evidence cannot authorize registered remediation verification";
+      end if;
       Result.Plan_Id := Plan.Plan_Id;
       Result.Baseline_Run := Plan.Baseline.Run_Id;
       Result.Verification_Run := Current.Baseline.Run_Id;
@@ -350,5 +353,13 @@ package body Improve.Verification is
       end if;
       Set_Complete_Outcomes;
       return Result;
-   end Evaluate;
+   end Evaluate_Subject;
+
+   function Evaluate
+     (Plan : Improve.Model.Plan_Revision; Current : Improve.Source.Selection; Settings : Policy;
+      Task_Id : String := "";
+      Previously_Verified : Improve.Model.UString_Vectors.Vector := Improve.Model.UString_Vectors.Empty_Vector)
+      return Report
+   is
+     (Evaluate_Subject (Plan, Current, Settings, Task_Id, Previously_Verified, Allow_Candidate => False));
 end Improve.Verification;

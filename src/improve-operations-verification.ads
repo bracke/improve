@@ -1,6 +1,8 @@
 with Improve.Config;
 with Improve.Model;
 with Improve.Results;
+with Improve.Verification.Candidates;
+with Ada_Quality.Policy;
 
 --  Assessment-scoped verification selection and persistence.
 package Improve.Operations.Verification is
@@ -32,4 +34,20 @@ package Improve.Operations.Verification is
    --  @param Run_Id Completed assessment identity, or zero for the latest.
    --  @param Settings Verification comparability policy and limits.
    --  @return Exact plan and scope-aware verification report.
+
+   function Run_Candidate
+     (State_Path, Quality_Path, Native_Runner : String;
+      Expected : Improve.Verification.Candidates.Acceptance_Contract;
+      Inherited_Policy : Ada_Quality.Policy.Quality_Policy;
+      Settings : Improve.Config.Settings) return Improve.Verification.Candidates.Preliminary_Report;
+   --  Independently evaluate one exact candidate against its stored plan and authenticated native task contract.
+   --  @param State_Path Existing Improve state, opened read-only without migration or recovery.
+   --  @param Quality_Path Existing AQ database, opened through the read-only owner API.
+   --  @param Native_Runner Explicit qualified native candidate producer executable.
+   --  @param Expected Complete exact plan, task, native execution and measurement expectations.
+   --  @param Inherited_Policy Trusted registered effective quality policy originally used for measurement.
+   --  @param Settings Trusted verification policy and evidence limits.
+   --  @return Preliminary candidate conclusion only; no authoritative verification or native state is written.
+   --  @exception Data_Error Missing or mismatched plan, publication, policy, source or measurement bindings.
+   --  @exception Dependency_Error Native or quality evidence is unavailable, incompatible or stale.
 end Improve.Operations.Verification;

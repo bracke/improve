@@ -2,13 +2,24 @@ with Ada.Strings.Fixed;
 with Ada.Containers;
 with Ada.Strings.Unbounded;
 with Ada_Quality.Types;
+with Ada_Quality.Assessment_Operations;
+with Ada_Quality.Policy;
+with Ada_Quality.Storage;
+with Ada_Quality.Storage.Operations;
 with AUnit;
 with AUnit.Assertions;
 with AUnit.Simple_Test_Cases;
 with Improve.CLI;
+with Improve.Config;
 with Improve.Model;
+with Improve.Operations.Verification;
 with Improve.State;
 with Improve.Storage;
+with Improve.Source;
+with Improve.Source.Candidates;
+with Improve.Verification;
+with Improve.Verification.Candidates;
+with Improve.Candidate_Sources.Testing;
 with Improve_Test_Support;
 
 package body Improve_Verification_Test_Suite is
@@ -24,17 +35,54 @@ package body Improve_Verification_Test_Suite is
       Verification_Severity_Drop_Outstanding, Verification_Partially_Resolved,
       Verification_Missing_Evidence, Verification_Regressed, Unrelated_Critical_Project_Regression,
       Out_Of_Order_Verification_Not_Regression, Changed_Contract_Not_Regression,
-      Verification_Policy_Changed, Verification_Incomplete_Rejected, Verification_Revisions_Coexist);
+      Verification_Policy_Changed, Verification_Incomplete_Rejected, Verification_Revisions_Coexist,
+      Candidate_Cannot_Verify_Authoritative, Candidate_Exact_Acceptance_Contract, Native_Candidate_Protocol);
 
    type Case_Test (Id : Test_Id) is new AUnit.Simple_Test_Cases.Test_Case with null record;
    type Case_Access is access all Case_Test;
+   overriding procedure Run_Test (Item : in out Case_Test);
 
    overriding function Name (Item : Case_Test) return AUnit.Message_String is
      (AUnit.Format ("IMP_VERIFICATION_" & Test_Id'Image (Item.Id)));
 
+   procedure Check_Candidate_Contracts is separate;
+
    overriding procedure Run_Test (Item : in out Case_Test) is
 begin
    case Item.Id is
+         when Native_Candidate_Protocol => Improve.Candidate_Sources.Testing.Check;
+         when Candidate_Exact_Acceptance_Contract => Check_Candidate_Contracts;
+         when Candidate_Cannot_Verify_Authoritative =>
+            declare
+               Data : constant Fixture := Build_Fixture ("candidate_not_authoritative");
+               Plan : constant Improve.Model.Plan_Revision := Draft_For (Data);
+               Quality : Improve.Source.Repository;
+               Run : constant Positive := Publish_Followup (Data);
+               Refused : Boolean := False;
+            begin
+               Improve.Source.Open (Quality, To_String (Data.Database));
+               declare
+                  Project : constant Improve.Model.Project_Reference :=
+                    Improve.Source.Resolve_Project (Quality, Id_Image (Data.Project));
+                  Current : Improve.Source.Selection := Improve.Source.Select_Assessment (Quality, Project, Run);
+               begin
+                  Improve.Source.Close (Quality);
+                  Current.Assessment.Run.Candidate_Source := True;
+                  begin
+                     declare
+                        Result : constant Improve.Verification.Report :=
+                          Improve.Verification.Evaluate (Plan, Current, (others => <>));
+                        pragma Unreferenced (Result);
+                     begin
+                        null;
+                     end;
+                  exception
+                     when Improve.Data_Error => Refused := True;
+                  end;
+               end;
+               Assert (Refused, "candidate quality evidence closed authoritative remediation");
+               Remove (Data);
+            end;
          when Verification_Resolved =>
             declare
                Data   : constant Fixture := Build_Fixture ("verification_resolved");

@@ -1,5 +1,8 @@
 # Verification
 
+Immutable candidate evidence has a separate [preliminary verification API](candidate-verification.md), bound to exact
+plan, task, native execution and measurement identities. It cannot authorize authoritative remediation completion.
+
 Verification has three independently persisted scopes: task, complete plan, and complete project assessment. A
 `verify --task` invocation records only the selected task outcome. It cannot create or replace a plan or project
 conclusion. A full project invocation records per-task results plus distinct plan and project aggregate records, so

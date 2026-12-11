@@ -1,5 +1,8 @@
 # Integration contracts
 
+The [candidate verification contract](candidate-verification.md) specifies explicit immutable candidate reads and
+preliminary acceptance evaluation. It requires the qualified owner revisions in `.github/dependency-lock.txt`.
+
 ## Quality input
 
 Improve uses `Ada_Quality.Reporting.Open`, `Projects`, `Runs`, `Read_Assessment`, `Snapshot_Identity`, and `Close`.
