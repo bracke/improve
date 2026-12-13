@@ -248,7 +248,8 @@ package body Improve_Test_Support is
    procedure Initialize_Harness
      (Directory       : String;
       Extension_State : String := "";
-      Extension_Core  : String := "accepted") is
+      Extension_Core  : String := "accepted";
+      Qualified : Boolean := False) is
       package Config renames Model_Runner.Framework.Configuration_Records;
       package Errors renames Model_Runner.Errors;
       package Records renames Model_Runner.Framework.Records;
@@ -271,6 +272,11 @@ package body Improve_Test_Support is
             Extension_Core & ", Improve integration fixture state");
          Records.Set
            (Resolved, "set.task.transitions", Extension_Core & " -> " & Extension_State);
+      end if;
+      if Qualified then
+         Records.Set (Resolved, "scalar.work.integrate", "qualified");
+         Records.Set (Resolved, "scalar.work.isolation", "workspace");
+         Records.Set (Resolved, "scalar.execution.confine_writes", "true");
       end if;
       Records.Set (Resolved, "configuration_fingerprint", Config.Fingerprint (Resolved));
       Stores.Put (Initial, Model_Runner.Framework.Config_Area, "resolved", Resolved);

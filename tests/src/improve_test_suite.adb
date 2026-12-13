@@ -19,6 +19,7 @@ with Improve_CLI_Output_Test_Suite;
 with Improve_JSON_Output_Testing;
 with Improve_Coverage_Units_Test_Suite;
 with Improve_Planning_Test_Suite;
+with Improve_Source_Binding_Test_Suite;
 with Improve_Operations_Test_Suite;
 with Improve_Publication_Test_Suite;
 with Improve_Source_Test_Suite;
@@ -316,6 +317,7 @@ package body Improve_Test_Suite is
       Result.Add_Test (Improve_Coverage_Units_Test_Suite.Suite);
       Result.Add_Test (Improve_Operations_Test_Suite.Suite);
       Result.Add_Test (Improve_Planning_Test_Suite.Suite);
+      Result.Add_Test (Improve_Source_Binding_Test_Suite.Suite);
       Result.Add_Test (Improve_Publication_Test_Suite.Suite);
       Result.Add_Test (Improve_Source_Test_Suite.Suite);
       Result.Add_Test (Improve_Storage_Test_Suite.Suite);

@@ -109,6 +109,7 @@ package Improve.CLI is
       Has_Color     : Boolean := False;
       Has_Progress  : Boolean := False;
       Dry_Run       : Boolean := False;
+      Bind_Sources  : Boolean := False;
       All_Projects  : Boolean := False;
       Verbose       : Boolean := False;
       Quiet         : Boolean := False;
@@ -168,6 +169,7 @@ package Improve.CLI is
    --  @field Has_Color Whether Color was supplied explicitly.
    --  @field Has_Progress Whether Progress was supplied explicitly.
    --  @field Dry_Run Whether modification is disabled.
+   --  @field Bind_Sources Require complete cross-owner identities for coordinated execution.
    --  @field All_Projects Whether every project is selected.
    --  @field Verbose Whether verbose diagnostics are requested.
    --  @field Quiet Whether nonessential output is suppressed.

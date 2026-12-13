@@ -12,6 +12,19 @@ begin
    Doc.Insert (Data, "run_id", Doc.New_Integer (Long_Long_Integer (Value.Baseline.Run_Id)));
    Doc.Insert (Data, "assessment_fingerprint", Doc.New_String (To_String (Value.Baseline.Evidence_Id)));
    Doc.Insert (Data, "working_source_fingerprint", Doc.New_String (To_String (Value.Working_Source_Id)));
+   if Length (Value.Native_Source_Id) > 0 then
+      declare
+         Binding : constant Node := Doc.New_Object;
+      begin
+         Doc.Insert (Binding, "contract", Doc.New_String ("planned-source-binding-v1"));
+         Doc.Insert (Binding, "assessment_source", Doc.New_String (To_String (Value.Baseline.Source_Id)));
+         Doc.Insert (Binding, "working_source", Doc.New_String (To_String (Value.Working_Source_Id)));
+         Doc.Insert (Binding, "native_source", Doc.New_String (To_String (Value.Native_Source_Id)));
+         Doc.Insert (Binding, "native_project", Doc.New_String (To_String (Value.Native_Project_Id)));
+         Doc.Insert (Binding, "native_policy", Doc.New_String (To_String (Value.Native_Policy_Id)));
+         Doc.Insert (Data, "source_binding", Binding);
+      end;
+   end if;
    Doc.Insert (Data, "fingerprint", Doc.New_String (To_String (Value.Fingerprint)));
    Doc.Insert
      (Data, "content_sha256", Doc.New_String (Improve.Model.Plan_Content_Fingerprint (Value)));

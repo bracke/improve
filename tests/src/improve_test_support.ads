@@ -35,7 +35,8 @@ package Improve_Test_Support is
    procedure Initialize_Harness
      (Directory       : String;
       Extension_State : String := "";
-      Extension_Core  : String := "accepted");
+      Extension_Core  : String := "accepted";
+      Qualified : Boolean := False);
 
    procedure Remove (Item : Fixture);
 

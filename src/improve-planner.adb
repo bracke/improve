@@ -139,7 +139,10 @@ package body Improve.Planner is
      (Selected : Improve.Source.Selection;
       Findings : Improve.Model.Finding_Vectors.Vector;
       Settings : Policy;
-      Working_Source_Id : String := "") return Improve.Model.Plan_Revision is
+      Working_Source_Id : String := "";
+      Native_Source_Id : String := "";
+      Native_Project_Id : String := "";
+      Native_Policy_Id : String := "") return Improve.Model.Plan_Revision is
       Groups : Group_Vectors.Vector;
       Group_Indexes : Group_Index_Maps.Map;
       Result : Improve.Model.Plan_Revision;
@@ -189,6 +192,9 @@ package body Improve.Planner is
               Maximum_File_Bytes  => Settings.Maximum_Source_File_Bytes,
               Maximum_Total_Bytes => Settings.Maximum_Source_Total_Bytes)
          else Working_Source_Id);
+      Result.Native_Source_Id := To_Unbounded_String (Native_Source_Id);
+      Result.Native_Project_Id := To_Unbounded_String (Native_Project_Id);
+      Result.Native_Policy_Id := To_Unbounded_String (Native_Policy_Id);
       Result.Planner_Id := To_Unbounded_String (Planner_Version & ":" & Config_Id);
       Result.Created_At := Ada.Calendar.Time_Of (1970, 1, 1);
       Result.Findings := Findings;
@@ -203,6 +209,15 @@ package body Improve.Planner is
          begin
             Improve.Canonical_Digests.Add (Digest, Name, Value);
          end Add;
+         procedure Add_Native_Binding is
+         begin
+            if Length (Result.Native_Source_Id) > 0 then
+               Add ("source_binding_contract", "planned-source-binding-v1");
+               Add ("native_source", To_String (Result.Native_Source_Id));
+               Add ("native_project", To_String (Result.Native_Project_Id));
+               Add ("native_policy", To_String (Result.Native_Policy_Id));
+            end if;
+         end Add_Native_Binding;
       begin
          Improve.Canonical_Digests.Initialize (Digest);
          Add ("planner", Planner_Version);
@@ -213,6 +228,7 @@ package body Improve.Planner is
          Add ("assessment_run", Positive'Image (Selected.Assessment.Run.Id));
          Add ("source", To_String (Selected.Baseline.Source_Id));
          Add ("working_source", To_String (Result.Working_Source_Id));
+         Add_Native_Binding;
          Add ("policy", To_String (Selected.Baseline.Policy_Id));
          Add ("toolchain", To_String (Selected.Baseline.Toolchain_Id));
          Add ("assessment", To_String (Selected.Baseline.Evidence_Id));

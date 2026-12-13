@@ -18,7 +18,7 @@ project Coverage is
    for Main use ("improve_tests.adb", "improve_main.adb");
    for Create_Missing_Dirs use "True";
 
-   Coverage_Switches := ("-fprofile-arcs", "-ftest-coverage");
+   Coverage_Switches := ("-fprofile-arcs", "-ftest-coverage", "-fprofile-update=atomic");
 
    package Compiler is
       for Default_Switches ("Ada") use

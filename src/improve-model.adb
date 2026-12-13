@@ -246,6 +246,12 @@ package body Improve.Model is
       Add ("baseline.evidence", To_String (Item.Baseline.Evidence_Id));
       Add ("baseline.snapshot", To_String (Item.Baseline.Snapshot_Id));
       Add ("working_source", To_String (Item.Working_Source_Id));
+      if Length (Item.Native_Source_Id) > 0 then
+         Add ("source_binding_contract", "planned-source-binding-v1");
+         Add ("native_source", To_String (Item.Native_Source_Id));
+         Add ("native_project", To_String (Item.Native_Project_Id));
+         Add ("native_policy", To_String (Item.Native_Policy_Id));
+      end if;
       Add ("planner", To_String (Item.Planner_Id));
       if Length (Item.Agent_Provider_Id) > 0 then
          Add ("agent.provider", To_String (Item.Agent_Provider_Id));
@@ -282,6 +288,16 @@ package body Improve.Model is
       Raw_Findings  : String_Sets.Set;
       Ambiguous_Raw : String_Sets.Set;
    begin
+      if (Length (Plan.Native_Source_Id) = 0) /= (Length (Plan.Native_Project_Id) = 0) or else
+        (Length (Plan.Native_Source_Id) = 0) /= (Length (Plan.Native_Policy_Id) = 0)
+      then
+         raise Data_Error with "native source binding is incomplete";
+      end if;
+      if Length (Plan.Native_Source_Id) > 256 or else Length (Plan.Native_Project_Id) > 256 or else
+        Length (Plan.Native_Policy_Id) > 256
+      then
+         raise Data_Error with "native source binding identity exceeds its limit";
+      end if;
       if Length (Plan.Agent_Model_SHA256) > 0 then
          declare Value : constant String := To_String (Plan.Agent_Model_SHA256); begin
             if Value'Length /= 64 then

@@ -446,6 +446,10 @@ function __improve_option_state
             return 0
         case 'dry-run:plan:graph'
             return 0
+        case 'bind-sources:plan'
+            return 0
+        case 'bind-sources:plan:create'
+            return 0
         case 'release:doctor'
             return 0
         case 'all:status'
@@ -484,6 +488,7 @@ complete -c improve -l agent-model-path -r -F
 complete -c improve -l agent-model-sha256 -r
 complete -c improve -l no-agent
 complete -c improve -l dry-run -n '__improve_option_state dry-run'
+complete -c improve -l bind-sources -n '__improve_option_state bind-sources'
 complete -c improve -l release -n '__improve_option_state release'
 complete -c improve -l all -n '__improve_option_state all'
 complete -c improve -l verbose

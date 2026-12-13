@@ -84,6 +84,9 @@ function Load_Revision
          end;
          Result.Working_Source_Id :=
            To_Unbounded_String (Field_Or (Payload, "working_source", Field (Payload, "source")));
+         Result.Native_Source_Id := To_Unbounded_String (Field_Or (Payload, "native_source", ""));
+         Result.Native_Project_Id := To_Unbounded_String (Field_Or (Payload, "native_project", ""));
+         Result.Native_Policy_Id := To_Unbounded_String (Field_Or (Payload, "native_policy", ""));
          Result.Planner_Id := To_Unbounded_String (Field (Payload, "planner"));
          Result.Agent_Provider_Id :=
            To_Unbounded_String (Field_Or (Payload, "agent_provider", ""));

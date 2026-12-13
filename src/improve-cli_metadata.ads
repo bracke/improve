@@ -10,7 +10,7 @@ private package Improve.CLI_Metadata is
       Task_Option, Status_Option,
       Indicator_Option, Severity_Option, Path_Option, Limit_Option, Cursor_Option, Signing_Key_Option,
       Verification_Key_Option, Agent_Model_Option, Agent_Model_Path_Option, Agent_Model_SHA256_Option,
-      No_Agent_Option, Dry_Run_Option, Release_Option, All_Option, Verbose_Option, Quiet_Option,
+      No_Agent_Option, Dry_Run_Option, Bind_Sources_Option, Release_Option, All_Option, Verbose_Option, Quiet_Option,
       Help_Option, Version_Option);
    --  The supported option identities, shared by parsing and generated help.
    --  @enum Config_Option Configuration file selection.
@@ -38,6 +38,7 @@ private package Improve.CLI_Metadata is
    --  @enum Agent_Model_SHA256_Option Expected agent model file digest.
    --  @enum No_Agent_Option Disable model-assisted plan refinement.
    --  @enum Dry_Run_Option Inspect the requested operation without publishing it.
+   --  @enum Bind_Sources_Option Retain complete owner source identities for coordinated execution.
    --  @enum Release_Option Select release planning policy.
    --  @enum All_Option Select the complete eligible population.
    --  @enum Verbose_Option Request additional operational detail.

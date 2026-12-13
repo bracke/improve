@@ -4,6 +4,7 @@ with Improve.Findings;
 with Improve.Planner;
 with Improve.Plan_Diffs;
 with Improve.Source;
+with Improve.Source_Bindings;
 
 package body Improve.Operations.Planning is
    use Ada.Strings.Unbounded;
@@ -16,7 +17,8 @@ package body Improve.Operations.Planning is
       Run_Id           : Natural;
       Settings         : Improve.Config.Settings;
       Dry_Run          : Boolean;
-      Provider         : access Improve.Refinement.Adapter'Class := null) return Generation_Result is
+      Provider         : access Improve.Refinement.Adapter'Class := null;
+      Include_Native_Binding : Boolean := False) return Generation_Result is
       Quality : Improve.Source.Repository;
       procedure Require_Not_Cancelled is
       begin
@@ -41,12 +43,20 @@ package body Improve.Operations.Planning is
               Settings.Allow_Investigation_Tasks,
               Settings.Maximum_Assessment_Findings,
               Settings.Maximum_Normalized_Finding_Bytes);
+         Binding : constant Improve.Source_Bindings.Snapshot :=
+           (if Include_Native_Binding then Improve.Source_Bindings.Capture
+              (To_String (Selected.Project.Path), State_Path, To_String (Selected.Baseline.Source_Id),
+               Improve.Config.Evidence_Limits_Of (Settings))
+            else (Quality_Source => Selected.Baseline.Source_Id,
+                  Working_Source => To_Unbounded_String (Improve.Source.Working_Fingerprint
+                    (To_String (Selected.Project.Path), State_Path,
+                     Settings.Maximum_Source_File_Bytes, Settings.Maximum_Source_Total_Bytes)),
+                  others => Null_Unbounded_String));
          Draft : constant Improve.Model.Plan_Revision :=
            Improve.Planner.Generate
              (Selected, Findings, Improve.Operations.Planning_Policy (Settings),
-              Improve.Source.Working_Fingerprint
-                (To_String (Selected.Project.Path), State_Path,
-                 Settings.Maximum_Source_File_Bytes, Settings.Maximum_Source_Total_Bytes));
+              To_String (Binding.Working_Source), To_String (Binding.Native_Source),
+              To_String (Binding.Native_Project), To_String (Binding.Native_Policy));
          Final : Improve.Model.Plan_Revision := Draft;
       begin
          Require_Not_Cancelled;

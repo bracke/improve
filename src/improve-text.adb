@@ -86,6 +86,7 @@ package body Improve.Text is
      "en.help.opt.agent_model_sha256 = Expected lower-case model SHA-256" & LF &
      "en.help.opt.no_agent = Disable local refinement for this invocation" & LF &
      "en.help.opt.dry_run = Preview without persistent modification" & LF &
+     "en.help.opt.bind_sources = Bind independent native execution identities" & LF &
      "en.help.opt.release = Validate the pin-free release candidate" & LF &
      "en.help.opt.all = Select every registered project" & LF &
      "en.help.opt.verbose = Include operational detail" & LF &

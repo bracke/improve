@@ -206,6 +206,7 @@ package Improve.Model is
       Project       : Project_Reference;
       Baseline      : Assessment_Baseline;
       Working_Source_Id : UString;
+      Native_Source_Id, Native_Project_Id, Native_Policy_Id : UString;
       Planner_Id    : UString;
       Agent_Provider_Id : UString;
       Agent_Model_SHA256 : UString;
@@ -221,6 +222,9 @@ package Improve.Model is
    --  @field Project Target project.
    --  @field Baseline Assessment baseline.
    --  @field Working_Source_Id Planning-time source fingerprint excluding harness-owned state.
+   --  @field Native_Source_Id Native owner source identity, or empty for a standalone legacy plan.
+   --  @field Native_Project_Id Native owner project identity, absent only with the other native identities.
+   --  @field Native_Policy_Id Native owner execution policy, absent only with the other native identities.
    --  @field Planner_Id Planner configuration fingerprint.
    --  @field Agent_Provider_Id Typed refinement-provider identity, or empty.
    --  @field Agent_Model_SHA256 Exact refined-model SHA-256, or empty.

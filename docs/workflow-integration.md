@@ -80,3 +80,20 @@ adapter reports the actual post-commit state and never overrides that policy.
 harness state. It opens harness state read-only and never performs harness recovery, index repair, or lifecycle changes.
 Missing tasks, changed origins, and mismatched creators are integrity failures rather than mappings that Improve
 silently adopts.
+
+## Source identities for coordinated execution
+
+`improve plan --bind-sources` retains a `planned-source-binding-v1` bundle with AQ's selected assessment source,
+Improve's working-tree source, and the native project's source, project and execution-policy identities.
+Each value retains its owner's meaning. The bundle is included in the immutable plan fingerprint and
+content digest, persisted with the revision, and exposed as `data.source_binding` in plan JSON.
+
+Planning captures native identities through the native read-only SDK using its configured repository
+roots. AQ, Improve and native views must remain stable during capture. Publication rechecks every
+bound identity. A native project replacement or execution-policy change requires a refreshed plan.
+
+Standalone planning keeps its previous representation without the explicit option. Binding requires
+a native project configured for qualified integration, workspace isolation and confined writes,
+and an Improve database outside the project root;
+in-project operational databases cannot be silently removed from the native owner's source view.
+Legacy revisions keep their original hashes and are never retroactively assigned native identities.

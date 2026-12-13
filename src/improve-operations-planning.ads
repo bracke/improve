@@ -25,7 +25,8 @@ package Improve.Operations.Planning is
       Run_Id           : Natural;
       Settings         : Improve.Config.Settings;
       Dry_Run          : Boolean;
-      Provider         : access Improve.Refinement.Adapter'Class := null) return Generation_Result;
+      Provider         : access Improve.Refinement.Adapter'Class := null;
+      Include_Native_Binding : Boolean := False) return Generation_Result;
    --  Generate a deterministic plan and persist it unless Dry_Run is true.
    --  @param State_Path Improve state database path.
    --  @param Quality_Path Read-only Ada Quality database path.
@@ -33,6 +34,7 @@ package Improve.Operations.Planning is
    --  @param Run_Id Explicit completed run, or zero for the latest.
    --  @param Settings Effective deterministic planner settings.
    --  @param Dry_Run Whether to return a draft without persistence.
+   --  @param Include_Native_Binding Require stable source, project and policy identities from the native owner.
    --  @param Provider Optional bounded refinement provider.
    --  @return Generated plan and persistence reuse state.
 

@@ -351,6 +351,11 @@ package body Improve.CLI_Metadata is
           ("--dry-run", "", "preview without writes", "--dry-run", "help.opt.dry_run",
            No_Value, Plain_Value, Visible,
            [Improve.CLI.Plan_Command | Improve.CLI.Apply_Command => True, others => False]),
+      Bind_Sources_Option =>
+        Make_Specification
+          ("--bind-sources", "", "bind native execution identities", "--bind-sources", "help.opt.bind_sources",
+           No_Value, Plain_Value, Visible,
+           [Improve.CLI.Plan_Command => True, others => False]),
       Release_Option =>
         Make_Specification
           ("--release", "", "validate release candidate", "--release", "help.opt.release",
@@ -444,6 +449,9 @@ package body Improve.CLI_Metadata is
       Context : Operation_Context) return Boolean is
    begin
       if not Accepted_By_Command (Option, Command) then
+         return False;
+      end if;
+      if Option = Bind_Sources_Option and then Context /= Plan_Create_Operation then
          return False;
       end if;
       case Context is

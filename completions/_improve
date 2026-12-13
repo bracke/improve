@@ -203,6 +203,11 @@ if _improve_context_allowed \
   improve_option_specs+=('--dry-run[preview without writes]')
 fi
 if _improve_context_allowed \
+  plan \
+  plan:create; then
+  improve_option_specs+=('--bind-sources[bind native execution identities]')
+fi
+if _improve_context_allowed \
   doctor; then
   improve_option_specs+=('--release[validate release candidate]')
 fi

@@ -70,6 +70,19 @@
         "project_id": { "$ref": "#/$defs/positive" }, "project": { "type": "string" },
         "run_id": { "$ref": "#/$defs/positive" }, "assessment_fingerprint": { "type": "string" },
         "working_source_fingerprint": { "type": "string" }, "fingerprint": { "type": "string" },
+        "source_binding": {
+          "type": "object",
+          "required": ["contract", "assessment_source", "working_source",
+            "native_source", "native_project", "native_policy"],
+          "properties": {
+            "contract": { "const": "planned-source-binding-v1" },
+            "assessment_source": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "working_source": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "native_source": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "native_project": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "native_policy": { "type": "string", "minLength": 1, "maxLength": 256 }
+          }, "additionalProperties": false
+        },
         "planner": { "type": "string" }, "agent_provider": { "type": "string" },
         "agent_model_sha256": { "type": "string", "oneOf": [
           { "const": "" }, { "pattern": "^[0-9a-f]{64}$" }

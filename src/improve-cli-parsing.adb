@@ -229,6 +229,9 @@ package body Improve.CLI.Parsing is
                No_Value (Option, Has_Inline);
                Once (Seen_Dry, Option);
                Result.Dry_Run := True;
+            when Improve.CLI_Metadata.Bind_Sources_Option =>
+               No_Value (Option, Has_Inline);
+               Once (Result.Bind_Sources, Option);
             when Improve.CLI_Metadata.All_Option =>
                No_Value (Option, Has_Inline);
                Once (Seen_All, Option);
@@ -351,6 +354,10 @@ package body Improve.CLI.Parsing is
           (Improve.CLI_Metadata.Content_SHA256_Option, Result.Command, Context)
       then
          Fail ("--content-sha256 requires plan approve");
+      elsif Result.Bind_Sources and then
+        (Result.Command /= Plan_Command or else Result.Plan_Action /= Create_Plan)
+      then
+         Fail ("--bind-sources requires plan creation");
       elsif Result.Dry_Run and then
         not Improve.CLI_Metadata.Accepted_By_Command (Improve.CLI_Metadata.Dry_Run_Option, Result.Command)
       then

@@ -2,6 +2,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Improve.Operations;
 with Improve.Source;
+with Improve.Source_Bindings;
 
 package body Improve.Publication_Authorization is
    use Ada.Strings.Unbounded;
@@ -23,6 +24,23 @@ package body Improve.Publication_Authorization is
          raise Data_Error with
            Message & (if Retain_On_Failure then "; operation retained without creating native tasks" else "");
       end Reject;
+      procedure Check_Native_Binding is
+      begin
+         if Length (Plan.Native_Source_Id) > 0 then
+            declare
+               Current : constant Improve.Source_Bindings.Snapshot := Improve.Source_Bindings.Capture
+                 (To_String (Plan.Project.Path), State_Path, To_String (Plan.Baseline.Source_Id), Evidence_Limits);
+            begin
+               if Current.Working_Source /= Plan.Working_Source_Id or else
+                 Current.Native_Source /= Plan.Native_Source_Id or else
+                 Current.Native_Project /= Plan.Native_Project_Id or else
+                 Current.Native_Policy /= Plan.Native_Policy_Id
+               then
+                  Reject ("native project source or execution policy changed after planning");
+               end if;
+            end;
+         end if;
+      end Check_Native_Binding;
    begin
       if Improve.Source.Working_Fingerprint
         (To_String (Plan.Project.Path), State_Path,
@@ -31,6 +49,7 @@ package body Improve.Publication_Authorization is
       then
          Reject ("current project source differs from the assessment baseline; remeasure and refresh the plan");
       end if;
+      Check_Native_Binding;
       Improve.Source.Open (Quality, Quality_Path, Quality_Limits, Evidence_Limits.Database_Bytes);
       declare
          Project : constant Improve.Model.Project_Reference :=

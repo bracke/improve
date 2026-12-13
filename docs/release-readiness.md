@@ -45,7 +45,7 @@ Tag creation, index submission, and runtime submission remain unreachable after 
 The gate requires all of the following:
 
 1. The application and test crate build in validation mode with warnings treated as errors.
-2. All 135 AUnit cases pass, including schema, structured-error, audit, inference-client, property, and scale coverage.
+2. All 139 AUnit cases pass, including schema, structured-error, audit, inference-client, property, and scale coverage.
 3. Repository structure, 120-column Ada source policy, required release files, and the Ada-only tooling rule pass.
 4. GNATdoc accepts every Improve package without warnings while excluding dependency-owned APIs.
 5. GNATprove proves every source unit that declares `SPARK_Mode` at level 2; the repository check rejects an omitted

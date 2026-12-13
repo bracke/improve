@@ -298,6 +298,10 @@ package body Improve.Storage is
       Pair ("run_id", Number (Value.Baseline.Run_Id)) & LF &
       Pair ("source", To_String (Value.Baseline.Source_Id)) & LF &
       Pair ("working_source", To_String (Value.Working_Source_Id)) & LF &
+      (if Length (Value.Native_Source_Id) = 0 then "" else
+         Pair ("native_source", To_String (Value.Native_Source_Id)) & LF &
+         Pair ("native_project", To_String (Value.Native_Project_Id)) & LF &
+         Pair ("native_policy", To_String (Value.Native_Policy_Id)) & LF) &
       Pair ("policy", To_String (Value.Baseline.Policy_Id)) & LF &
       Pair ("toolchain", To_String (Value.Baseline.Toolchain_Id)) & LF &
       Pair ("assessment", To_String (Value.Baseline.Evidence_Id)) & LF &

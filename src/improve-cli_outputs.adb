@@ -131,7 +131,8 @@ package body Improve.CLI_Outputs is
          Executed : constant Improve.Operations.Planning.Generation_Result :=
            Improve.Operations.Planning.Generate
              (State_Path (Item), Quality_Path (Item, Settings), To_String (Item.Project),
-              Item.Run_Id, Settings, Item.Dry_Run, Provider => (if Settings.Agent_Enabled then Provider else null));
+              Item.Run_Id, Settings, Item.Dry_Run, Provider => (if Settings.Agent_Enabled then Provider else null),
+              Include_Native_Binding => Item.Bind_Sources);
          Plan : constant Improve.Model.Plan_Revision := Executed.Plan;
          function Render return String is
            (Improve.Presentation.Generated_Plan (Plan, Item.Dry_Run, Executed.Existing));

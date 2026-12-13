@@ -31,7 +31,10 @@ package Improve.Planner is
      (Selected : Improve.Source.Selection;
       Findings : Improve.Model.Finding_Vectors.Vector;
       Settings : Policy;
-      Working_Source_Id : String := "") return Improve.Model.Plan_Revision;
+      Working_Source_Id : String := "";
+      Native_Source_Id : String := "";
+      Native_Project_Id : String := "";
+      Native_Policy_Id : String := "") return Improve.Model.Plan_Revision;
    --  Group related evidence, split oversized groups, and generate explicit task
    --  specifications. Equal inputs and planner configuration produce the same
    --  plan fingerprint and task definitions.
@@ -39,6 +42,9 @@ package Improve.Planner is
    --  @param Findings Normalized eligible findings.
    --  @param Settings Validated planning limits and policy.
    --  @param Working_Source_Id Precomputed working-tree identity, or empty to calculate it.
+   --  @param Native_Source_Id Independently captured native source, or empty for legacy standalone planning.
+   --  @param Native_Project_Id Captured native project identity; all native identities must be supplied together.
+   --  @param Native_Policy_Id Captured native execution-configuration identity.
    --  @return Deterministic immutable draft revision.
    --  @exception Data_Error Evidence cannot form a safe plan or limits are exceeded.
 end Improve.Planner;
