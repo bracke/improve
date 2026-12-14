@@ -8,6 +8,8 @@ with Ada_Quality.Types;
 with CryptoLib.Hashes;
 with Database.WAL;
 with Hostkit.Fs;
+with Hostkit.Metadata;
+with Interfaces;
 with Improve.Canonical_Digests;
 with Project_Tools.Files;
 
@@ -18,6 +20,7 @@ package body Improve.Source is
    use type Ada.Directories.File_Size;
    use type Ada_Quality.Types.Assessment_Status;
    use type Ada_Quality.Types.Indicator_Id;
+   use type Interfaces.Unsigned_32;
 
    function Hex (Digest : CryptoLib.Hashes.SHA256_Digest) return String is
       Hex_Chars : constant String := "0123456789abcdef";
@@ -173,6 +176,16 @@ package body Improve.Source is
       procedure Add_File (Relative : String) is
          Text    : Unbounded_String;
          Outcome : Hostkit.Fs.Read_Beneath_Outcome;
+         function Executable_Mask return Natural is
+            Known : Boolean;
+            Bits : constant Natural := Hostkit.Metadata.File_Permission_Bits (Canonical_Root & "/" & Relative, Known);
+         begin
+            if not Known then
+               raise Data_Error with "project source permissions cannot be read: " & Relative;
+            end if;
+            return Natural (Interfaces.Unsigned_32 (Bits) and 8#111#);
+         end Executable_Mask;
+         Before : constant Natural := Executable_Mask;
       begin
          Hostkit.Fs.Read_Beneath (Canonical_Root, Relative, Maximum_File_Bytes, Text, Outcome);
          case Outcome is
@@ -184,18 +197,22 @@ package body Improve.Source is
             when others =>
                raise Data_Error with "project source changed or cannot be read: " & Relative;
          end case;
+         if Executable_Mask /= Before then
+            raise Data_Error with "project source permissions changed while reading: " & Relative;
+         end if;
          if Length (Text) > Maximum_Total_Bytes - Total then
             raise Data_Error with "project source exceeds fingerprint byte limit";
          end if;
          Add_Length (Length (Text));
          Add (To_String (Text));
+         Add_Length (Before);
          Total := Total + Length (Text);
       end Add_File;
    begin
       Walk (Canonical_Root, "", 1);
       Sorting.Sort (Values);
       CryptoLib.Hashes.Initialize_SHA256 (Context);
-      Add ("improve-working-source-v4" & Character'Val (0));
+      Add ("improve-working-source-v5" & Character'Val (0));
       Add_Length (Natural (Values.Length));
       for Relative of Values loop
          declare
@@ -206,7 +223,7 @@ package body Improve.Source is
             Add_File (Name);
          end;
       end loop;
-      return "working-sha256-v4:" & Hex (CryptoLib.Hashes.Finalize (Context));
+      return "working-sha256-v5:" & Hex (CryptoLib.Hashes.Finalize (Context));
    end Working_Fingerprint;
 
    procedure Open

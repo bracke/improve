@@ -96,6 +96,8 @@ package Improve.Source is
    --  exact generated build paths and the configured Improve state file are
    --  excluded; authored directories with similar basenames and database
    --  fixtures remain part of the identity.
+   --  Version five binds each file's exact executable mask as well as its path and bytes. Earlier identities
+   --  remain historical evidence; a plan bound to an earlier identity requires remeasurement and replanning.
    --  @param Root Canonical project root.
    --  @param State_Path Configured Improve state database, or empty.
    --  @param Maximum_File_Bytes Maximum bytes read from one authored file.

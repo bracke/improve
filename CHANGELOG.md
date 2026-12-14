@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bind exact executable masks in version-five working-source fingerprints and reject plans from older domains
+  until they are remeasured and replanned.
 - Add read-only preliminary candidate verification with exact plan, task, native execution and assessment bindings.
 - Keep immutable candidate results separate from authoritative remediation verification and registered quality history.
 

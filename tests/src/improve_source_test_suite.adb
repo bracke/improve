@@ -6,6 +6,7 @@ with AUnit.Assertions;
 with AUnit.Simple_Test_Cases;
 with Database.WAL;
 with Hostkit.Fs;
+with Hostkit.Metadata;
 with Improve.Source;
 with Project_Tools.Files;
 
@@ -17,7 +18,7 @@ package body Improve_Source_Test_Suite is
    type Test_Id is
      (Fingerprint_Deterministic, Fingerprint_Boundary_Safe, Authored_Paths_Tracked,
       Generated_State_Ignored, Symlink_Rejected, Deep_Tree_Rejected, Oversized_File_Rejected,
-      Quality_Database_Size_Rejected);
+      Quality_Database_Size_Rejected, Executable_Masks_Tracked);
 
    type Case_Test (Id : Test_Id) is new AUnit.Simple_Test_Cases.Test_Case with null record;
    type Case_Access is access all Case_Test;
@@ -41,6 +42,27 @@ package body Improve_Source_Test_Suite is
       Clear_Root;
       Ada.Directories.Create_Directory (Root);
       case Item.Id is
+         when Executable_Masks_Tracked =>
+            Project_Tools.Files.Write_Raw_File (Root & "/tool.sh", "#!/bin/sh" & ASCII.LF & "exit 0" & ASCII.LF);
+            declare
+               function With_Mode (Mode : Natural) return String is
+               begin
+                  Assert (Hostkit.Metadata.Set_Permissions (Root & "/tool.sh", Mode), "cannot set executable mask");
+                  return Improve.Source.Working_Fingerprint (Root);
+               end With_Mode;
+               Full : constant String := With_Mode (8#751#);
+               Group : constant String := With_Mode (8#750#);
+               Owner : constant String := With_Mode (8#740#);
+               None : constant String := With_Mode (8#640#);
+            begin
+               Assert (Group = With_Mode (8#710#) and then None = With_Mode (8#600#),
+                       "irrelevant read/write permissions changed execution identity");
+               Assert (Full /= Group, "0751 -> 0750 executable-mask drift was not bound to working source");
+               Assert (Group /= Owner and then Owner /= None and then Full /= Owner
+                       and then Full /= None and then Group /= None,
+                       "owner and group executable masks were conflated");
+               Assert (Full = With_Mode (8#751#), "restored executable mask changed source identity");
+            end;
          when Fingerprint_Deterministic =>
             Project_Tools.Files.Write_Raw_File (Root & "/a", "alpha");
             declare
@@ -49,7 +71,7 @@ package body Improve_Source_Test_Suite is
             begin
                Assert (First = Second, "unchanged source inventory produced different fingerprints");
                Assert
-                 (First'Length = 82 and then First (First'First .. First'First + 17) = "working-sha256-v4:",
+                 (First'Length = 82 and then First (First'First .. First'First + 17) = "working-sha256-v5:",
                   "working-source fingerprint is not the versioned SHA-256 format");
             end;
          when Fingerprint_Boundary_Safe =>

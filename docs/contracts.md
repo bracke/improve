@@ -35,6 +35,9 @@ Before publication, Improve compares the current project source with the plannin
 build trees, runtime databases, and `.model_runner` state are excluded because task publication changes them itself.
 Changes to project source, manifests, documentation, or other authored inputs invalidate publication until the project
 is remeasured and replanned.
+The version-five working-source identity also binds each file's exact `0111` executable mask. A `0751` to `0750`
+change invalidates planning-time freshness even though both modes are executable; read/write-only changes do not.
+Older working-source identities remain historical and must be replaced through a new plan, never relabelled.
 
 Before generating a plan, Improve also recomputes `Ada_Quality.Checks.Source_Fingerprint` and requires it to equal the
 selected assessment's persisted source identity. This is separate from publication staleness: measurement evidence

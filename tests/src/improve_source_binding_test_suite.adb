@@ -13,6 +13,7 @@ with Improve.Planner;
 with Improve.Source;
 with Improve.Storage;
 with Improve.Source_Bindings;
+with Hostkit.Metadata;
 with Ada_Quality.Checks;
 with Improve_Test_Support; use Improve_Test_Support;
 
@@ -69,6 +70,21 @@ package body Improve_Source_Binding_Test_Suite is
             State_Path : constant String := To_String (Native_Data.Directory) & "/capture.db";
             Expected : constant String := Ada_Quality.Checks.Source_Fingerprint (Root);
             Snapshot, Repeated : Improve.Source_Bindings.Snapshot;
+            procedure Check_Mode_Binding is
+               Known : Boolean;
+               Path : constant String := Root & "/alire.toml";
+               Original : constant Natural := Hostkit.Metadata.File_Permission_Bits (Path, Known);
+               Changed : Improve.Source_Bindings.Snapshot;
+            begin
+               Assert (Known and then Hostkit.Metadata.Set_Permissions (Path, 8#751#), "mode fixture unavailable");
+               Changed := Improve.Source_Bindings.Capture (Root, State_Path, Expected);
+               Assert (Hostkit.Metadata.Set_Permissions (Path, Original), "mode fixture could not be restored");
+               Assert (Changed.Quality_Source = Snapshot.Quality_Source
+                       and then Changed.Working_Source /= Snapshot.Working_Source,
+                       "opaque AQ identity incorrectly replaced executable-aware working source");
+               Assert (Improve.Source_Bindings.Capture (Root, State_Path, Expected).Working_Source =
+                       Snapshot.Working_Source, "restored exact executable mask changed source identity");
+            end Check_Mode_Binding;
          begin
             Initialize_Harness (Root, Qualified => True);
             Snapshot := Improve.Source_Bindings.Capture (Root, State_Path, Expected);
@@ -78,6 +94,7 @@ package body Improve_Source_Binding_Test_Suite is
                     Snapshot.Native_Source = Repeated.Native_Source and then
                     Length (Snapshot.Native_Project) > 0 and then Length (Snapshot.Native_Policy) > 0,
                     "qualified native capture preserves independent stable owner identities");
+            Check_Mode_Binding;
             Remove (Native_Data);
          end;
       end Check_Native_Capture;

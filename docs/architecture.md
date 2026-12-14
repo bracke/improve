@@ -49,11 +49,15 @@ identities, and full task contracts. Reloaded or recovered work must match that 
 inherit an earlier approval or publication authorization.
 
 Plan generation requires the current authoritative Ada Quality source fingerprint to match the selected completed
-assessment. Publication applies a second, harness-state-aware `working-sha256-v4` fingerprint to detect authored
+assessment. Publication applies a second, harness-state-aware `working-sha256-v5` fingerprint to detect authored
 changes after planning without treating model_runner's own operational state as a source edit. The working identity is
-a length-delimited SHA-256 stream over sorted relative paths and bounded file contents, so path/content boundaries
+a length-delimited SHA-256 stream over sorted relative paths, bounded file contents and exact executable masks,
+so path/content boundaries
 cannot produce the same byte stream accidentally.
 Improve state, full-text, and database-provided WAL artifacts are excluded through their actual configured paths.
+Read/write permission bits do not change this execution identity. Missing permissions or executable-bit changes
+during a file read are refused. Version-four identities remain historical evidence and cannot authorize publication
+under version five; remeasure and replan instead of rewriting their retained provenance.
 The baseline additionally authenticates the selected assessment's complete typed evidence. Publication therefore
 rejects evidence replacement even when the run, source, policy, and toolchain metadata remain unchanged.
 
