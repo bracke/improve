@@ -55,6 +55,10 @@ the immediately preceding revision, it reuses that task's logical `IMP-NNNNNN` i
 new physical task row and remains immutable. Changed or newly introduced work receives a new logical identity. This
 keeps unaffected work and publication history stable while preserving complete revision history.
 
+Normalized dependency and finding associations are bounded row by row and by the plan's aggregate byte and
+association-count limits. Loading preserves their values directly; the combined list does not become a persisted
+single-row payload and is not subject to that row's byte limit. Legacy inline lists retain the single-row limit.
+
 Task rows form a persistent logical-task-to-revision index. Historical lookup selects the newest revision containing
 the requested `IMP-NNNNNN` identity, or an explicitly requested revision, even when the task is absent from the plan's
 current revision.

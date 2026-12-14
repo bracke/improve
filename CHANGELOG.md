@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preserve normalized finding and dependency lists across plan reads when their combined size exceeds one row;
+  retain row, aggregate-byte and association limits.
+
 - Bind exact executable masks in version-five working-source fingerprints and reject plans from older domains
   until they are remeasured and replanned.
 - Add read-only preliminary candidate verification with exact plan, task, native execution and assessment bindings.

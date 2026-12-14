@@ -79,7 +79,7 @@ package body Improve_Storage_Test_Suite is
       Ambiguous_Plans, Schema_Migration, Operational_Limits,
       Identity_Exhaustion, Interleaved_History_Validation, Corrupt_Links, Corrupt_Revision_Data,
       Corrupt_Task_Detail, Persisted_Content_Integrity, Previous_Task_Validation,
-      Inactive_Persistence_Row, Corrupt_Provenance, Corrupt_Persistence_Context);
+      Inactive_Persistence_Row, Corrupt_Provenance, Corrupt_Persistence_Context, Normalized_Association_Limits);
 
    type Storage_Case (Id : Test_Id) is new AUnit.Simple_Test_Cases.Test_Case with null record;
    type Case_Access is access all Storage_Case;
@@ -193,6 +193,7 @@ package body Improve_Storage_Test_Suite is
    procedure Run_Ambiguous_Plans is separate;
    procedure Run_Schema_Migration is separate;
    procedure Run_Operational_Limits is separate;
+   procedure Run_Normalized_Association_Limits is separate;
    procedure Run_Identity_Exhaustion is separate;
    procedure Run_Interleaved_History_Validation is separate;
    procedure Run_Corrupt_Links is separate;
@@ -214,6 +215,7 @@ package body Improve_Storage_Test_Suite is
          when Ambiguous_Plans => Run_Ambiguous_Plans;
          when Schema_Migration => Run_Schema_Migration;
          when Operational_Limits => Run_Operational_Limits;
+         when Normalized_Association_Limits => Run_Normalized_Association_Limits;
          when Identity_Exhaustion => Run_Identity_Exhaustion;
          when Interleaved_History_Validation => Run_Interleaved_History_Validation;
          when Corrupt_Links => Run_Corrupt_Links;

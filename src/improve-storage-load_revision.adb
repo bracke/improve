@@ -7,8 +7,11 @@ function Load_Revision
       Revision : Entity;
       Result : Improve.Model.Plan_Revision;
       Details : String_Value_Maps.Map;
-      Dependency_Packs : String_Value_Maps.Map;
-      Finding_Packs : String_Value_Maps.Map;
+      package Association_Maps is new Ada.Containers.Indefinite_Hashed_Maps
+        (Key_Type => String, Element_Type => Improve.Model.UString_Vectors.Vector,
+         Hash => Ada.Strings.Hash, Equivalent_Keys => "=", "=" => Improve.Model.UString_Vectors."=");
+      Dependency_Lists : Association_Maps.Map;
+      Finding_Lists : Association_Maps.Map;
       Detail_Count      : Natural := 0;
       Association_Count : Natural := 0;
       Consumed_Bytes : Natural := 0;
@@ -22,24 +25,31 @@ function Load_Revision
          Consumed_Bytes := Consumed_Bytes + Text'Length;
       end Consume;
 
-      procedure Append_Packed
-        (Values : in out String_Value_Maps.Map;
+      --  Normalized rows have already passed per-row, aggregate-byte and association-count checks.
+      --  Preserve their values directly; the combined list is not a persisted single-row payload.
+      procedure Append_Association
+        (Values : in out Association_Maps.Map;
          Key    : String;
          Value  : String) is
          procedure Append_Current
            (Map_Key : String;
-            Element : in out Unbounded_String) is
+            Element : in out Improve.Model.UString_Vectors.Vector) is
             pragma Unreferenced (Map_Key);
          begin
-            Append (Element, Number (Value'Length) & ":" & Value);
+            Element.Append (To_Unbounded_String (Value));
          end Append_Current;
       begin
          if Values.Contains (Key) then
             Values.Update_Element (Values.Find (Key), Append_Current'Access);
          else
-            Values.Insert (Key, To_Unbounded_String (Number (Value'Length) & ":" & Value));
+            declare
+               List : Improve.Model.UString_Vectors.Vector;
+            begin
+               List.Append (To_Unbounded_String (Value));
+               Values.Insert (Key, List);
+            end;
          end if;
-      end Append_Packed;
+      end Append_Association;
 
       function Loaded_Detail (Payload : String; Task_Id : Positive; Name : String) return String is
          Inline : constant String := Field_Or (Payload, Name, "");
@@ -187,7 +197,7 @@ function Load_Revision
                         if S (Link.State) /= "required" or else S (Link.Payload) /= "" then
                            raise Data_Error with "persisted task dependency link is noncanonical";
                         end if;
-                        Append_Packed (Dependency_Packs, Number (Row.Id), S (Link.Kind));
+                        Append_Association (Dependency_Lists, Number (Row.Id), S (Link.Kind));
                      end;
                      Advance_Children (Item, Tx, Task_Dependencies_Table, Row.Id, Child);
                   end loop;
@@ -209,7 +219,7 @@ function Load_Revision
                         if S (Link.State) /= "linked" or else S (Link.Payload) /= "" then
                            raise Data_Error with "persisted task finding link is noncanonical";
                         end if;
-                        Append_Packed (Finding_Packs, Number (Row.Id), S (Link.Kind));
+                        Append_Association (Finding_Lists, Number (Row.Id), S (Link.Kind));
                      end;
                      Advance_Children (Item, Tx, Task_Findings_Table, Row.Id, Child);
                   end loop;
@@ -239,30 +249,26 @@ function Load_Revision
                  Unpack
                    (Field_Or (Payload, "finding_keys", ""), Limits.Maximum_Task_Associations,
                     Limits.Maximum_Text_Bytes);
-               if not Spec.Dependencies.Is_Empty and then Dependency_Packs.Contains (Number (Row.Id)) then
+               if not Spec.Dependencies.Is_Empty and then Dependency_Lists.Contains (Number (Row.Id)) then
                   raise Data_Error with
                     "task dependencies have conflicting inline and normalized representations";
-               elsif Dependency_Packs.Contains (Number (Row.Id)) then
+               elsif Dependency_Lists.Contains (Number (Row.Id)) then
                   Spec.Dependencies :=
-                    Unpack
-                      (To_String (Dependency_Packs.Element (Number (Row.Id))),
-                       Limits.Maximum_Task_Associations, Limits.Maximum_Text_Bytes);
+                    Dependency_Lists.Element (Number (Row.Id));
                end if;
-               if not Spec.Finding_Keys.Is_Empty and then Finding_Packs.Contains (Number (Row.Id)) then
+               if not Spec.Finding_Keys.Is_Empty and then Finding_Lists.Contains (Number (Row.Id)) then
                   raise Data_Error with
                     "task findings have conflicting inline and normalized representations";
-               elsif Finding_Packs.Contains (Number (Row.Id)) then
+               elsif Finding_Lists.Contains (Number (Row.Id)) then
                   Spec.Finding_Keys :=
-                    Unpack
-                      (To_String (Finding_Packs.Element (Number (Row.Id))),
-                       Limits.Maximum_Task_Associations, Limits.Maximum_Text_Bytes);
+                    Finding_Lists.Element (Number (Row.Id));
                end if;
                declare
                   Inline_Associations : constant Natural :=
                     Natural (Spec.Relevant_Files.Length) +
-                    (if Dependency_Packs.Contains (Number (Row.Id)) then 0
+                    (if Dependency_Lists.Contains (Number (Row.Id)) then 0
                      else Natural (Spec.Dependencies.Length)) +
-                    (if Finding_Packs.Contains (Number (Row.Id)) then 0
+                    (if Finding_Lists.Contains (Number (Row.Id)) then 0
                      else Natural (Spec.Finding_Keys.Length));
                begin
                   if Inline_Associations > Limits.Maximum_Task_Associations - Association_Count then
