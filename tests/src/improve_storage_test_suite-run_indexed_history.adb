@@ -14,6 +14,26 @@ begin
    Store_Id := To_Unbounded_String (Improve.Storage.Identity (Store));
    Assert (Length (Store_Id) > 0, "state store has no persistent identity");
    Seed (Store, Plan, 4, Stored);
+   --  Four revisions share the detail table. Only five tasks with seven
+   --  normalized fields each belong to the requested revision.
+   declare
+      Limits : Improve.Storage.Persistence_Limits := Improve.Storage.Default_Persistence_Limits;
+      Selected : Improve.Model.Plan_Revision;
+      Too_Many : Boolean := False;
+   begin
+      Limits.Maximum_Task_Details := 35;
+      Selected := Improve.Storage.Load (Store, "PLAN-000001", 2, Limits);
+      Assert (Selected.Revision = 2 and then Selected.Tasks.Length = 5
+              and then Selected.Tasks (1).Goal = Plan.Tasks (1).Goal,
+              "unrelated revisions contaminated task reconstruction");
+      Limits.Maximum_Task_Details := 34;
+      begin
+         Selected := Improve.Storage.Load (Store, "PLAN-000001", 2, Limits);
+      exception
+         when Improve.Data_Error => Too_Many := True;
+      end;
+      Assert (Too_Many, "selected revision ignored its task detail limit");
+   end;
    declare Summaries : constant Improve.State.Summary_Vectors.Vector :=
      Improve.Storage.List (Store, Plan.Project);
    begin

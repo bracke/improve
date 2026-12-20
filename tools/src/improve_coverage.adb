@@ -32,13 +32,9 @@ procedure Improve_Coverage is
    Project_Overlay_Identity : constant String := Ada.Environment_Variables.Value ("IMPROVE_GPR_OVERLAY_ID", "");
    Project_Overlay_2_Identity : constant String := Ada.Environment_Variables.Value ("IMPROVE_GPR_OVERLAY_2_ID", "");
    Project_Overlay_3_Identity : constant String := Ada.Environment_Variables.Value ("IMPROVE_GPR_OVERLAY_3_ID", "");
-   Initial_Source_Fingerprint    : Unbounded_String;
-   Initial_Overlay_1_Fingerprint : Unbounded_String;
-   Initial_Overlay_2_Fingerprint : Unbounded_String;
-   Initial_Overlay_3_Fingerprint : Unbounded_String;
-   Initial_Overlay_1_Identity    : Unbounded_String;
-   Initial_Overlay_2_Identity    : Unbounded_String;
-   Initial_Overlay_3_Identity    : Unbounded_String;
+   Initial_Source_Fingerprint : Unbounded_String;
+   Initial_Overlay_1_Fingerprint, Initial_Overlay_2_Fingerprint, Initial_Overlay_3_Fingerprint : Unbounded_String;
+   Initial_Overlay_1_Identity, Initial_Overlay_2_Identity, Initial_Overlay_3_Identity : Unbounded_String;
    Covered : Natural := 0;
    Total   : Natural := 0;
    File_Details : Unbounded_String;
@@ -93,6 +89,8 @@ procedure Improve_Coverage is
             Project_Tools.Processes.Argument ("gprbuild"),
             Project_Tools.Processes.Argument ("-P"),
             Project_Tools.Processes.Argument ("coverage.gpr"),
+            Project_Tools.Processes.Argument ("--relocate-build-tree=" & Project_Tools.Files.Join (Scratch, "build")),
+            Project_Tools.Processes.Argument ("--root-dir=/"),
             Project_Tools.Processes.Argument ("-XIMPROVE_COVERAGE_ROOT=" & Scratch)]);
    begin
       if Project_Overlay /= "" then
@@ -134,6 +132,9 @@ begin
    Project_Tools.Processes.Run
      ("instrumented AUnit suite", Tests_Dir,
       Project_Tools.Files.Join (Binary_Dir, "improve_tests"), Project_Tools.Processes.No_Arguments);
+   Project_Tools.Processes.Run
+     ("instrumented snapshot tests", Tests_Dir,
+      Project_Tools.Files.Join (Binary_Dir, "snapshot_quiescence_tests"), Project_Tools.Processes.No_Arguments);
    Project_Tools.Processes.Run
      ("instrumented CLI smoke test", Root,
       Project_Tools.Files.Join (Binary_Dir, "improve"),
