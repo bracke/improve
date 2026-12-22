@@ -314,8 +314,18 @@ begin
    declare
       Audit : constant Boolean :=
         (for some Spec of Selected => Spec.Category = Improve.Programme_Audits.Category);
+      --  Automatic routing is opt-in at the native project. Preserve ambiguity
+      --  for multi-task plans, unscoped work and all other task categories.
+      Repair : constant Boolean := Requested_Kind = "auto" and then Plan.Tasks.Length = 1
+        and then Selected.Length = 1 and then Selected_Task_Ids.Length = 1
+        and then Selected.First_Element.Relevant_Files.Length = 1
+        and then Selected.First_Element.Dependencies.Is_Empty
+        and then Selected.First_Element.Requires_Review
+        and then To_String (Selected.First_Element.Category) in "documentation-repair" | "source-refactoring"
+        and then Tasks.Kinds (Store).Contains ("phase12_source_repair");
       Kind : constant String := Resolve_Kind
-        (Store, (if Audit then Improve.Programme_Audits.Native_Kind else Requested_Kind));
+        (Store, (if Audit then Improve.Programme_Audits.Native_Kind
+                 elsif Repair then "phase12_source_repair" else Requested_Kind));
    begin
       if Audit and then (Selected.Length /= 1 or else Selected_Task_Ids.Length /= 1
         or else not Improve.Programme_Audits.Matches (Selected.First_Element)

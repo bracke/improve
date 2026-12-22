@@ -103,6 +103,14 @@ begin
             Fields.Include ("priority", Harness_Priority (Spec.Task_Priority));
             Fields.Include ("acceptance", To_String (Spec.Acceptance));
             Fields.Include ("notes", Notes);
+            if Kind = Improve.Programme_Audits.Native_Kind then
+               if not Improve.Programme_Audits.Matches (Spec) then
+                  raise Data_Error with "wrong task for supervised audit";
+               end if;
+               for Field in Audit_Field loop
+                  Fields.Include (Name_Of (Field), Value_Of (Field));
+               end loop;
+            end if;
             if not Harness_Dependencies.Is_Empty then
                Fields.Include ("depends_on", Join (Harness_Dependencies));
             end if;

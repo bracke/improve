@@ -1,3 +1,4 @@
+with Ada.Characters.Handling;
 with Ada.Containers;
 with Ada.Containers.Indefinite_Hashed_Maps;
 with Ada.Containers.Indefinite_Hashed_Sets;
@@ -126,6 +127,21 @@ package body Improve.Workflow_Publication is
       "Requirements: " & To_String (Spec.Requirements) & ASCII.LF &
       "Verification: " & To_String (Spec.Verification));
 
+   --  Bind the same documentary fields on creation and replay.
+   type Audit_Field is (Phase12_Id, Repository, Entry_Files, Permitted_Modifications, Verification, Evidence);
+   function Name_Of (Field : Audit_Field) return String is
+     (Ada.Characters.Handling.To_Lower (Field'Image));
+   function Value_Of (Field : Audit_Field) return String is
+     (case Field is
+         when Phase12_Id => "TASK-12E-07",
+         when Repository => "[""quality_manager""]",
+         when Entry_Files =>
+           "[{""repository"":""quality_manager"",""path"":""" & Improve.Programme_Audits.Proof &
+           """},{""repository"":""quality_manager"",""path"":""" & Improve.Programme_Audits.Target & """}]",
+         when Permitted_Modifications => "Only " & Improve.Programme_Audits.Target & " with the reviewed audit digest.",
+         when Verification => To_String (Improve.Programme_Audits.Specification.Verification),
+         when Evidence => Improve.Programme_Audits.Reference);
+
    procedure Require_Compatible_Definition
      (Value  : Records.Item;
       Spec   : Improve.Model.Task_Specification;
@@ -136,6 +152,13 @@ package body Improve.Workflow_Publication is
    begin
       if Records.Get (Value, "created_by") /= "improve" or else Records.Get (Value, "origin") /= Origin then
          raise Data_Error with "native task provenance does not match Improve publication identity";
+      end if;
+      if Kind = Improve.Programme_Audits.Native_Kind then
+         for Field in Audit_Field loop
+            if Records.Get (Value, "field." & Name_Of (Field)) /= Value_Of (Field) then
+               raise Data_Error with "programme audit field differs: " & Name_Of (Field);
+            end if;
+         end loop;
       end if;
       if Records.Get (Value, "title") /= To_String (Spec.Title) or else
         Records.Get (Value, "kind") /= Kind or else
