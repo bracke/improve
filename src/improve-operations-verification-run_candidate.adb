@@ -79,7 +79,7 @@ begin
          declare
             Result : constant C.Preliminary_Report := C.Evaluate
               (Plan, Selected.Current, Selected.Request, Native.Execution, Expected,
-               Improve.Operations.Verification_Policy (Settings));
+               Improve.Operations.Verification_Policy (Settings), Native.Subject);
          begin
             if not Ada_Quality.Operation_Inputs.Match (Selected.Request, Inherited_Policy, Native.Subject) then
                raise Data_Error with "candidate policy, source, dependencies, toolchain or producer profile changed";

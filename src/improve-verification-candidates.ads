@@ -1,4 +1,5 @@
 with Ada_Quality.Assessment_Operations;
+with Ada_Quality.Candidate_Sources;
 
 --  Preliminary candidate conclusions; these values cannot be recorded as authoritative verification reports.
 package Improve.Verification.Candidates is
@@ -44,7 +45,9 @@ package Improve.Verification.Candidates is
    function Evaluate
      (Plan : Improve.Model.Plan_Revision; Current : Improve.Source.Selection;
       Request : O.Assessment_Request; Observed_Execution : Native_Execution;
-      Expected : Acceptance_Contract; Settings : Policy) return Preliminary_Report;
+      Expected : Acceptance_Contract; Settings : Policy;
+      Subject : Ada_Quality.Candidate_Sources.View := Ada_Quality.Candidate_Sources.No_Candidate)
+      return Preliminary_Report;
    --  Compare exact candidate evidence against one exact task using the ordinary verification engine.
    --  @param Plan Validated originating immutable plan revision.
    --  @param Current Candidate selection loaded by the owner from a validated read-only AQ snapshot.

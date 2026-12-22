@@ -1,3 +1,4 @@
+with Ada_Quality.Candidate_Sources;
 with Improve.Model;
 with Improve.Results;
 with Improve.Source;
@@ -46,7 +47,8 @@ private
    function Evaluate_Subject
      (Plan : Improve.Model.Plan_Revision; Current : Improve.Source.Selection; Settings : Policy;
       Task_Id : String; Previously_Verified : Improve.Model.UString_Vectors.Vector;
-      Allow_Candidate : Boolean) return Report;
+      Allow_Candidate : Boolean;
+      Subject : Ada_Quality.Candidate_Sources.View := Ada_Quality.Candidate_Sources.No_Candidate) return Report;
    --  Shared independent comparison engine; the candidate child retains a distinct preliminary output type.
    --  @param Plan Validated immutable originating plan.
    --  @param Current Completed source-scoped measurement evidence.

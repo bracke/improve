@@ -311,7 +311,18 @@ begin
    end if;
    Build_Indexes;
    Prepare_Publication;
-   declare Kind : constant String := Resolve_Kind (Store, Requested_Kind); begin
+   declare
+      Audit : constant Boolean :=
+        (for some Spec of Selected => Spec.Category = Improve.Programme_Audits.Category);
+      Kind : constant String := Resolve_Kind
+        (Store, (if Audit then Improve.Programme_Audits.Native_Kind else Requested_Kind));
+   begin
+      if Audit and then (Selected.Length /= 1 or else Selected_Task_Ids.Length /= 1
+        or else not Improve.Programme_Audits.Matches (Selected.First_Element)
+        or else (not Existing_Only and then not Improve.Programme_Audits.Pending (Project_Directory)))
+      then
+         raise Data_Error with "programme audit requires one explicitly selected exact pending contract";
+      end if;
       Result.Task_Kind := To_Unbounded_String (Kind);
       Validate_Replacement_Closure;
       Resolve_Existing_Publications (Kind);

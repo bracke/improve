@@ -38,6 +38,7 @@ with Improve.Operations;
 with Improve.Operations.Diagnostics;
 with Improve.Operations.Planning;
 with Improve.Planner;
+with Improve.Programme_Audits;
 with Improve.Plan_Diffs;
 with Improve.Presentation;
 with Improve.Refinement;

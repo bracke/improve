@@ -21,6 +21,24 @@ begin
                    (Selected, Findings, Improve.Operations.Planning_Policy (Improve.Config.Defaults));
             begin
                Assert (First.Fingerprint = Second.Fingerprint, "equivalent planning was not deterministic");
+               declare
+                  package Audits renames Improve.Programme_Audits;
+                  Audit : Improve.Model.Task_Specification := Audits.Specification;
+               begin
+                  Assert (Audits.Matches (Audit) and then Audit.Finding_Keys.Is_Empty,
+                          "audit must retain a separate documentary identity");
+                  Audit.Id := To_Unbounded_String ("IMP-000777");
+                  Assert (Audits.Matches (Audit), "allocated task ID changed the audit contract");
+                  Audit.Requires_Review := False;
+                  Assert (not Audits.Matches (Audit), "unreviewed audit accepted");
+                  Audit := Audits.Specification;
+                  Audit.Relevant_Files.Append (To_Unbounded_String ("src/main.adb"));
+                  Assert (not Audits.Matches (Audit), "audit accepted an extra target");
+                  Audit := Audits.Specification;
+                  Audit.Evidence := To_Unbounded_String ("substitute");
+                  Assert (not Audits.Matches (Audit), "substituted audit identity accepted");
+                  Assert (not Audits.Satisfied (To_String (Project.Path)), "missing evidence accepted");
+               end;
                Assert (First.Tasks.Length = 3, "fixture did not create three bounded tasks");
                declare Coverage_Is_Investigation : Boolean := False; begin
                   for Spec of First.Tasks loop

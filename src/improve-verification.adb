@@ -3,6 +3,7 @@ with Ada.Containers.Indefinite_Hashed_Sets;
 with Ada.Strings.Hash;
 with Ada.Strings.Unbounded;
 with Improve.Findings;
+with Improve.Programme_Audits;
 with Ada_Quality.Types;
 
 package body Improve.Verification is
@@ -156,7 +157,8 @@ package body Improve.Verification is
       Settings : Policy;
       Task_Id  : String;
       Previously_Verified : Improve.Model.UString_Vectors.Vector;
-      Allow_Candidate : Boolean) return Report is
+      Allow_Candidate : Boolean;
+      Subject : Ada_Quality.Candidate_Sources.View := Ada_Quality.Candidate_Sources.No_Candidate) return Report is
       Result : Report;
       Current_Findings : constant Improve.Model.Finding_Vectors.Vector :=
         Improve.Findings.Normalize
@@ -319,7 +321,24 @@ package body Improve.Verification is
                   end case;
                end loop;
                Item.Matched := Outstanding;
-               if Item.Total = 0 then
+               if Improve.Programme_Audits.Matches (Spec) then
+                  declare
+                     package CS renames Ada_Quality.Candidate_Sources;
+                     Root : constant String :=
+                       (if Allow_Candidate then CS.Source_Path (Subject) else To_String (Plan.Project.Path));
+                  begin
+                     Item.Total := 1;
+                     if Improve.Programme_Audits.Satisfied (Root)
+                       and then (not Allow_Candidate or else CS.Is_Current (Subject))
+                     then
+                        Item.Outcome := Improve.Model.Verified;
+                        Item.Explanation := To_Unbounded_String ("exact programme proof and audit matched");
+                     else
+                        Item.Outcome := Improve.Model.Inconclusive;
+                        Item.Explanation := To_Unbounded_String ("programme audit missing or mismatched");
+                     end if;
+                  end;
+               elsif Item.Total = 0 then
                   Item.Outcome := Improve.Model.Inconclusive;
                   Item.Explanation := To_Unbounded_String ("task has no traceable finding requirement");
                elsif Inconclusive > 0 then

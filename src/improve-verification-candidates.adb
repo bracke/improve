@@ -148,17 +148,26 @@ package body Improve.Verification.Candidates is
    function Evaluate
      (Plan : Improve.Model.Plan_Revision; Current : Improve.Source.Selection;
       Request : O.Assessment_Request; Observed_Execution : Native_Execution;
-      Expected : Acceptance_Contract; Settings : Policy) return Preliminary_Report
+      Expected : Acceptance_Contract; Settings : Policy;
+      Subject : Ada_Quality.Candidate_Sources.View := Ada_Quality.Candidate_Sources.No_Candidate)
+      return Preliminary_Report
    is
    begin
       Check_Plan (Plan, Expected);
       Check_Execution (Observed_Execution, Expected);
       Check_Request (Plan, Request, Expected);
       Check_Measurements (Plan, Current, Request, Expected);
+      if Ada_Quality.Candidate_Sources.Identity (Subject) /= "" then
+         Require
+           (Expected.Native_Identity = Ada_Quality.Candidate_Sources.Identity (Subject)
+            and then Expected.Manifest = Ada_Quality.Candidate_Sources.Manifest (Subject)
+            and then Plan.Project.Path = Ada_Quality.Candidate_Sources.Registered_Path (Subject),
+            "candidate audit source differs from the assessed immutable subject");
+      end if;
       declare
          Result : constant Report := Evaluate_Subject
            (Plan, Current, Settings, To_String (Expected.Task_Id), Improve.Model.UString_Vectors.Empty_Vector,
-            Allow_Candidate => True);
+            Allow_Candidate => True, Subject => Subject);
          Decision : Task_Result;
       begin
          Require (Natural (Result.Tasks.Length) = 1, "preliminary verification did not evaluate exactly one task");

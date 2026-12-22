@@ -7,6 +7,7 @@ with Ada.Strings.Hash;
 with Ada.Strings.Unbounded;
 with Ada_Quality.Checks;
 with Improve.Canonical_Digests;
+with Improve.Programme_Audits;
 with Improve.Rules;
 
 package body Improve.Planner is
@@ -253,6 +254,16 @@ package body Improve.Planner is
             Result.Tasks.Append (Spec);
          end;
       end loop;
+      if Native_Project_Id /= "" and then Native_Source_Id /= "" and then Native_Policy_Id /= ""
+        and then Settings.Require_Review and then Settings.Allow_Investigation
+        and then To_String (Selected.Project.Name) = "quality_manager"
+        and then Improve.Programme_Audits.Pending (To_String (Selected.Project.Path))
+      then
+         if Natural (Result.Tasks.Length) >= Settings.Maximum_Tasks then
+            raise Data_Error with "programme audit exceeds the planning task limit";
+         end if;
+         Result.Tasks.Append (Improve.Programme_Audits.Specification);
+      end if;
       declare
          Digest : Improve.Canonical_Digests.Builder;
 
