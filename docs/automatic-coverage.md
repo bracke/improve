@@ -1,0 +1,44 @@
+# Automatic coverage candidates
+
+The candidate timer polls every 15 minutes. A poll reads the latest revision
+of each Improve plan for the five registered projects in the pinned profile.
+It requires an exact approval, the registered database, native project,
+toolchain and policy, a measured TST-03 finding and the test-only task scope.
+Investigations and tasks with dependencies are excluded. The worker checks
+publication authorization and the latest completed run before execution and
+again before exporting the patch.
+
+The worker uses the pinned Model Runner executable and configured model.
+The private project contains source, test source and per-unit coverage data.
+The agent reads the existing report. It cannot run a build, start a process,
+request integration or use the network through its task permissions. Only
+Ada test files directly under tests/src/ can appear in the resulting diff.
+The registered project and its normal task settings stay unchanged.
+
+## Operating the timer
+
+Build with `alr exec -- gprbuild -P tools/improve_tools.gpr improve_coverage_candidate.adb`.
+Run the executable with `--self-test`. From the Model Runner root use
+`tools/phase12-run ABSOLUTE_EXECUTABLE --prepare-test PROFILE SHA256` for
+a disposable publication, readiness and patch boundary test. It never calls a model.
+
+Install the binary as `~/.local/lib/quality-manager/automatic/coverage-BUILD_ID`
+using the first twelve SHA-256 digits. Render the templates in tools/systemd
+with the absolute Model Runner root, build ID and pinned automatic assessment
+profile SHA-256. Create a private directory at
+`~/.local/share/quality-manager/coverage-candidates`. Enable the user timer
+and create `coverage-enabled` alongside the profile only with the operator's
+authorization. Removing that marker stops new polls. A profile change requires
+a new pin in both services.
+
+## Reviewing output
+
+A directory named by the plan content, revision and task digest reserves a
+single attempt. A failed or interrupted job leaves its reservation and needs
+review. Check the user journal for improve-coverage-candidate.service.
+The private launcher discards all scratch files on exit.
+
+A successful attempt leaves only `unverified.patch` in the reservation.
+Treat it as untrusted input. Independent verification must run the full suite
+and measure coverage for that candidate before accepting it. The timer never
+marks a task verified, applies a patch, approves a plan or activates a release.
