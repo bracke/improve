@@ -45,6 +45,12 @@ External coordinators must use
 or mismatched complete-content fingerprint without recording approval. The legacy form remains available for attended
 approval of the latest revision.
 
+For TST-03, a measured violation with a finding produces a coverage task limited to new tests and
+registrations under `tests/src/`. The task requires unit-level evidence before editing. A result without
+findings stays investigative. Missing or blocked measurements require a fresh coverage report and replanning.
+Verification requires passing tests and a measured TST-03 pass even if the original finding has disappeared.
+Normal plan review, publication and independent candidate verification still apply.
+
 Historical plan and task state remains directly addressable. `plan show PLAN-ID --revision N` inspects an exact
 revision; `tasks --task IMP-ID --revision N` and `verify --task IMP-ID --revision N --run RUN` resolve the task through
 the persistent cross-revision index rather than substituting the plan's latest revision. Omitting `--revision` selects

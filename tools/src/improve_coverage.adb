@@ -215,7 +215,7 @@ begin
       Ada.Text_IO.Put_Line
         ("coverage " & Trim (Covered) & "/" & Trim (Total) & " (" &
          Project_Tools.Gcov.Percent_Image (Summary) & ")");
-      if Errors > 0 then Fail ("production coverage is below 90.00%"); end if;
+      if Total = 0 or else Covered > Total then Fail ("invalid production line counts"); end if;
       declare
          Toolchain : constant Project_Tools.Processes.Captured_Process :=
            Project_Tools.Processes.Capture
@@ -289,6 +289,8 @@ begin
             Discard_Staged_Evidence;
             raise;
       end;
+      --  Preserve a complete below-target measurement for Ada Quality and Improve.
+      if Errors > 0 then Fail ("production coverage is below 90.00%"); end if;
    end;
    Project_Tools.Test_Fixtures.Cleanup (Scratch);
 exception

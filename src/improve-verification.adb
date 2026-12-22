@@ -77,6 +77,24 @@ package body Improve.Verification is
       if Result.Indicator /= Original.Indicator then
          raise Data_Error with "verification indicator registry order is inconsistent";
       end if;
+      --  The disappearance of a particular finding never establishes coverage compliance.
+      if Original.Indicator = TST_03 then
+         declare
+            Tests : constant Indicator_Result := Current.Assessment.Results
+              (Current.Assessment.Results.First_Index + Indicator_Id'Pos (TST_01));
+         begin
+            if Result.Execution = Succeeded and then Result.Compliance = Violation then
+               return Outstanding_Evidence;
+            elsif Result.Execution /= Succeeded or else Result.Compliance /= Pass
+              or else Result.Measurement.Kind /= Decimal_Value
+              or else Result.Measurement.Basis_Points not in 0 .. 10_000
+              or else Tests.Indicator /= TST_01 or else Tests.Execution /= Succeeded or else Tests.Compliance /= Pass
+            then
+               return Inconclusive_Evidence;
+            end if;
+            return Resolved_Evidence;
+         end;
+      end if;
       if Result.Execution = Succeeded and then Result.Compliance = Pass then
          return Resolved_Evidence;
       elsif Result.Execution = Succeeded and then Result.Compliance = Violation then

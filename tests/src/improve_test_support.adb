@@ -155,7 +155,8 @@ package body Improve_Test_Support is
    function Build_Fixture
      (Label                     : String;
       Multiple_Structure        : Boolean := False;
-      Second_Structure_Severity : Ada_Quality.Types.Severity := Ada_Quality.Types.High) return Fixture is
+      Second_Structure_Severity : Ada_Quality.Types.Severity := Ada_Quality.Types.High;
+      Coverage_Finding          : Boolean := False) return Fixture is
       use Ada_Quality.Types;
       Directory : constant String := Hostkit.Fs.Create_Temporary_Directory ("improve-phase2-" & Label);
       DB_Path   : constant String := Directory & "/quality.db";
@@ -192,6 +193,9 @@ package body Improve_Test_Support is
          (Kind => Decimal_Value, Basis_Points => 8_200));
       Add_Finding
         (Value, STR_01, "manifest.invalid", High, "manifest is invalid", "alire.toml", 1);
+      if Coverage_Finding then
+         Add_Finding (Value, TST_03, "TST-03", Medium, "coverage below policy", "", 0);
+      end if;
       if Multiple_Structure then
          Add_Finding
            (Value, STR_01, "manifest.invalid", Second_Structure_Severity,
@@ -343,6 +347,7 @@ package body Improve_Test_Support is
       Value := Assessment_Fixture
         (Run, Data.Project, To_String (Data.Target), Effective_Source, Policy, Toolchain,
          "follow-up evidence for ");
+      Set_Result (Value, TST_03, Succeeded, Pass, "pass", (Kind => Decimal_Value, Basis_Points => 9_120));
       case Structure_State is
          when All_Pass =>
             null;

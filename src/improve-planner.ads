@@ -6,7 +6,7 @@ with Improve.Source;
 package Improve.Planner is
    --  Evidence-driven grouping, decomposition, prioritization, and task specification.
 
-   Planner_Version : constant String := "deterministic-v2";
+   Planner_Version : constant String := "deterministic-v3";
    --  Stable planner algorithm version included in plan provenance.
 
    type Policy is record

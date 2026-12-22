@@ -11,6 +11,8 @@ with AUnit.Assertions;
 with AUnit.Simple_Test_Cases;
 with Improve.CLI;
 with Improve.Config;
+with Improve.Findings;
+with Improve.Planner;
 with Improve.Model;
 with Improve.Operations.Verification;
 with Improve.State;
@@ -31,7 +33,7 @@ package body Improve_Verification_Test_Suite is
    use type Ada.Containers.Count_Type;
 
    type Test_Id is
-     (Verification_Resolved, Verification_Still_Failing, Verification_Task_Scope_Not_Project,
+     (Coverage_Workflow, Verification_Resolved, Verification_Still_Failing, Verification_Task_Scope_Not_Project,
       Verification_Severity_Drop_Outstanding, Verification_Partially_Resolved,
       Verification_Missing_Evidence, Verification_Regressed, Unrelated_Critical_Project_Regression,
       Out_Of_Order_Verification_Not_Regression, Changed_Contract_Not_Regression,
@@ -81,6 +83,76 @@ begin
                   end;
                end;
                Assert (Refused, "candidate quality evidence closed authoritative remediation");
+               Remove (Data);
+            end;
+         when Coverage_Workflow =>
+            declare
+               use Ada_Quality.Types;
+               Data : constant Fixture := Build_Fixture ("coverage_workflow", Coverage_Finding => True);
+               Plan : constant Improve.Model.Plan_Revision := Draft_For (Data);
+               Run : constant Positive := Publish_Followup (Data);
+               Store : Improve.Source.Repository;
+               Task_Id : Ada.Strings.Unbounded.Unbounded_String;
+            begin
+               for Spec of Plan.Tasks loop
+                  if Spec.Category = "coverage-improvement" then
+                     Assert (Length (Task_Id) = 0, "duplicate coverage work");
+                     Task_Id := Spec.Id;
+                     Assert (Ada.Strings.Fixed.Index (To_String (Spec.Scope), "tests/src/") > 0
+                             and then Ada.Strings.Fixed.Index (To_String (Spec.Goal), "8200") > 0
+                             and then Spec.Requires_Review, "coverage work lost its scope, baseline or review");
+                  end if;
+               end loop;
+               Assert (Length (Task_Id) > 0, "no coverage remediation");
+               Improve.Source.Open (Store, To_String (Data.Database));
+               declare
+                  Current : Improve.Source.Selection :=
+                    Improve.Source.Select_Assessment (Store, Plan.Project, Run);
+                  Index : constant Positive := Current.Assessment.Results.First_Index + Indicator_Id'Pos (TST_03);
+                  Value : Indicator_Result := Current.Assessment.Results (Index);
+                  function Outcome return Improve.Model.Quality_Outcome is
+                    (Improve.Verification.Evaluate (Plan, Current, (others => <>), To_String (Task_Id)).Outcome);
+               begin
+                  Assert (Outcome = Improve.Model.Verified, "passing measured coverage not accepted");
+                  declare
+                     Tests : constant Positive := Current.Assessment.Results.First_Index + Indicator_Id'Pos (TST_01);
+                     Pass_Result : constant Indicator_Result := Current.Assessment.Results (Tests);
+                     Failed : Indicator_Result := Pass_Result;
+                  begin
+                     Failed.Compliance := Violation;
+                     Current.Assessment.Results.Replace_Element (Tests, Failed);
+                     Assert (Outcome = Improve.Model.Inconclusive, "failing tests accepted");
+                     Current.Assessment.Results.Replace_Element (Tests, Pass_Result);
+                  end;
+                  Value.Compliance := Violation;
+                  Value.Measurement := (Kind => Decimal_Value, Basis_Points => 8_990);
+                  Current.Assessment.Results.Replace_Element (Index, Value);
+                  Assert (Outcome = Improve.Model.Still_Failing, "lost finding hid continued coverage failure");
+                  Value.Compliance := Pass;
+                  Value.Measurement := (Kind => Boolean_Value, Boolean_Data => True);
+                  Current.Assessment.Results.Replace_Element (Index, Value);
+                  Assert (Outcome = Improve.Model.Inconclusive, "missing decimal measurement accepted");
+                  Current := Improve.Source.Select_Assessment (Store, Plan.Project, Plan.Baseline.Run_Id);
+                  Value := Current.Assessment.Results (Index);
+                  Value.Findings.Clear;
+                  Value.Execution := Blocked;
+                  Value.Compliance := Unknown;
+                  Value.Measurement := (Kind => Unavailable_Value, Reason => To_Unbounded_String ("stale coverage"));
+                  Current.Assessment.Results.Replace_Element (Index, Value);
+                  declare
+                     use type Improve.Model.Candidate_Kind;
+                     Diagnostic : constant Improve.Model.Plan_Revision :=
+                       Improve.Planner.Generate (Current, Improve.Findings.Normalize (Current), (others => <>));
+                  begin
+                     Assert ((for some Spec of Diagnostic.Tasks =>
+                                Spec.Kind = Improve.Model.Diagnostic_Candidate
+                                and then Spec.Title = "Refresh production coverage evidence"),
+                             "blocked coverage did not request remeasurement");
+                     Assert ((for all Spec of Diagnostic.Tasks => Spec.Category /= "coverage-improvement"),
+                             "blocked coverage authorized test edits");
+                  end;
+               end;
+               Improve.Source.Close (Store);
                Remove (Data);
             end;
          when Verification_Resolved =>

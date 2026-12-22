@@ -72,6 +72,44 @@ package body Improve.Planner is
      (Left, Right : Improve.Model.Priority) return Improve.Model.Priority is
      (if Improve.Model.Priority'Pos (Left) < Improve.Model.Priority'Pos (Right) then Left else Right);
 
+   procedure Coverage_Contract
+     (Spec : in out Improve.Model.Task_Specification;
+      Coverage : Ada_Quality.Types.Indicator_Result) is
+      use Ada_Quality.Types;
+   begin
+      --  An absent or blocked measurement cannot justify changing the test suite.
+      if Coverage.Indicator /= TST_03 or else Coverage.Execution /= Succeeded
+        or else Coverage.Compliance /= Violation or else Coverage.Measurement.Kind /= Decimal_Value
+        or else Coverage.Measurement.Basis_Points not in 0 .. 9_999
+      then
+         Spec.Kind := Improve.Model.Diagnostic_Candidate;
+         Spec.Category := To_Unbounded_String ("investigation");
+         Spec.Title := To_Unbounded_String ("Refresh production coverage evidence");
+         Spec.Goal := To_Unbounded_String ("Obtain a complete measurement for the current source and toolchain.");
+         Spec.Scope := To_Unbounded_String ("Run the existing coverage driver without changing project sources.");
+         Spec.Acceptance := To_Unbounded_String ("A fresh complete TST-03 measurement is available for replanning.");
+         Spec.Verification := To_Unbounded_String ("Reassess with Ada Quality and replan from its published run.");
+         Spec.Confidence := 50;
+      elsif Spec.Kind = Improve.Model.Remediation_Candidate then
+         Spec.Goal := To_Unbounded_String
+           ("Raise production coverage from" & Coverage.Measurement.Basis_Points'Image &
+            " basis points to the configured TST-03 threshold with focused AUnit tests.");
+         Spec.Scope := To_Unbounded_String
+           ("Only add tests and their registrations under tests/src/. Use production files as read-only context.");
+         Spec.Requirements := To_Unbounded_String
+           ("Run the existing coverage driver. Identify uncovered behavior in its unit reports before editing. " &
+            "Add assertions for observable results and failure cases. Stop if unit evidence is unavailable.");
+         Spec.Out_Of_Scope := To_Unbounded_String
+           ("Preserve production code, existing assertions, test selection, policy, build flags and exclusions. " &
+            "Never edit generated coverage reports.");
+         Spec.Acceptance := To_Unbounded_String
+           ("All tests pass and complete production coverage meets the unchanged project threshold.");
+         Spec.Verification := To_Unbounded_String
+           ("Run the full suite and regenerate coverage. Require a newer comparable Ada Quality run " &
+            "passing TST-01 and TST-03.");
+      end if;
+   end Coverage_Contract;
+
    function Make_Task
      (Item     : Group;
       Sequence : Positive;
@@ -200,7 +238,20 @@ package body Improve.Planner is
       Result.Findings := Findings;
       Result.Review_Status := To_Unbounded_String (if Settings.Require_Review then "pending" else "not-required");
       for Index in 1 .. Natural (Groups.Length) loop
-         Result.Tasks.Append (Make_Task (Groups (Index), Index, Settings));
+         declare
+            Spec : Improve.Model.Task_Specification := Make_Task (Groups (Index), Index, Settings);
+         begin
+            if Groups (Index).Findings.First_Element.Indicator = Ada_Quality.Types.TST_03 then
+               Coverage_Contract
+                 (Spec, Selected.Assessment.Results
+                    (Selected.Assessment.Results.First_Index +
+                     Ada_Quality.Types.Indicator_Id'Pos (Ada_Quality.Types.TST_03)));
+               if not Settings.Allow_Investigation and then Spec.Kind /= Improve.Model.Remediation_Candidate then
+                  raise Data_Error with "coverage investigation disabled by policy";
+               end if;
+            end if;
+            Result.Tasks.Append (Spec);
+         end;
       end loop;
       declare
          Digest : Improve.Canonical_Digests.Builder;

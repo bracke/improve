@@ -28,7 +28,8 @@ package Improve_Test_Support is
    function Build_Fixture
      (Label                     : String;
       Multiple_Structure        : Boolean := False;
-      Second_Structure_Severity : Ada_Quality.Types.Severity := Ada_Quality.Types.High) return Fixture;
+      Second_Structure_Severity : Ada_Quality.Types.Severity := Ada_Quality.Types.High;
+      Coverage_Finding          : Boolean := False) return Fixture;
 
    function Add_Fixture_Project (Data : Fixture; Label : String) return Fixture;
 
