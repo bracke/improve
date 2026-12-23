@@ -98,8 +98,9 @@ package body Improve.Planner is
          Spec.Scope := To_Unbounded_String
            ("Only add tests and their registrations under tests/src/. Use production files as read-only context.");
          Spec.Requirements := To_Unbounded_String
-           ("Run the existing coverage driver. Identify uncovered behavior in its unit reports before editing. " &
-            "Add assertions for observable results and failure cases. Stop if unit evidence is unavailable.");
+           ("Read coverage/gcov-summary.txt. Rank units by total minus covered lines. Choose a gap with an " &
+            "observable result, inspect its source and existing tests, and add focused assertions. " &
+            "Stop if unit evidence is unavailable. Leave execution and measurement to verification.");
          Spec.Out_Of_Scope := To_Unbounded_String
            ("Preserve production code, existing assertions, test selection, policy, build flags and exclusions. " &
             "Never edit generated coverage reports.");

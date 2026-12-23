@@ -2,13 +2,21 @@
 # Called by the pinned verifier inside phase12-run, never from a host checkout.
 set -Eeuo pipefail
 trap 'echo "verification failed at ${BASH_SOURCE[0]}:$LINENO ($BASH_COMMAND)" >&2' ERR
-[[ $PWD == /tmp && $(stat -f -c %T .) == tmpfs && $# == 3 && -n ${PHASE12_SOURCE:-} ]]
+[[ $PWD == /tmp && $(stat -f -c %T .) == tmpfs && $# == 5 && -n ${PHASE12_SOURCE:-} ]]
 refresh="$PHASE12_SOURCE/tools/phase12-coverage-refresh"
 [[ $(sha256sum "$refresh" | cut -d' ' -f1) == "$3" ]]
 command -v npm >/dev/null || { echo "missing npm for the shipped template check" >&2; exit 1; }
 base=$1
 toolchain=$2
-target=tests/src/tests-coverage_cases-memory_and_tool_contracts.adb
+target=$4
+mode=$5
+case "$target" in
+    tests/src/tests-coverage_cases-memory_and_tool_contracts.adb|\
+    tests/src/tests-coverage_cases-template_value_contracts.adb|\
+    tests/src/tests-vision_cases.adb) ;;
+    *) exit 2 ;;
+esac
+[[ $mode == reference || $mode == candidate ]]
 cat > /tmp/validated.test
 set -- 4 "$base" "$toolchain" unused
 # Reuse the pinned collector's staging, build flags and entire project 4
@@ -22,9 +30,14 @@ M=/tmp/model_runner
 [[ -f $M/$target && ! -L $M/$target ]]
 cat /tmp/validated.test > "$M/$target"
 candidate=$(identity "$M")
-[[ $candidate =~ ^[0-9a-f]{16}$ && $candidate != "$base" ]]
+[[ $candidate =~ ^[0-9a-f]{16}$ ]]
+if [[ $mode == reference ]]; then
+    [[ $candidate == "$base" ]]
+else
+    [[ $candidate != "$base" ]]
+fi
 set -- 4 "$candidate" "$toolchain" unused
-echo "Running instrumented suite for $candidate" >&2
+echo "Running instrumented $mode suite for $candidate" >&2
 source <(sed -n '/^elif \[\[ \$1 == 4 \]\]; then$/,/^    (cd /{ /^    (cd /d; /^    /p; }' "$refresh")
 compgen -G "$M/obj/*/model_runner-framework-state_snapshots.gcno" >/dev/null
 echo "Checking parser, device refusal and confinement cases separately" >&2

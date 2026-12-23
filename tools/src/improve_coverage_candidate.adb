@@ -233,6 +233,14 @@ procedure Improve_Coverage_Candidate is
       return T (Patch);
    end Patch_For;
 
+   --  Text_IO adds a line terminator on close after Put, even for an
+   --  embedded trailing LF. Emit the diff's last terminator exactly once.
+   procedure Emit_Patch (Patch : String) is
+   begin
+      Require (Patch'Length > 0 and then Patch (Patch'Last) = ASCII.LF, "unterminated patch");
+      Ada.Text_IO.Put_Line (Patch (Patch'First .. Patch'Last - 1));
+   end Emit_Patch;
+
    procedure Export (Id, Workspace : String) is
       Native : S.Store;
       Status : Model_Runner.Errors.Error_Info;
@@ -249,9 +257,90 @@ procedure Improve_Coverage_Candidate is
          Tree : constant String := S.Root (Native) & "/workspaces/" & Workspace & "/tree";
       begin
          S.Close (Native);
-         Ada.Text_IO.Put (Patch_For (Tree));
+         Emit_Patch (Patch_For (Tree));
       end;
    end Export;
+
+   --  Reviewed, pinned test insertions use the same source, finding and
+   --  publication checks as the original parser proposal.
+   function Cases return J.Document is
+      Path : constant String := Setting ("root3") & "/tools/model_coverage_cases.json";
+      Data : constant String := Files.Read_Raw_File (Path);
+   begin
+      Require (not Hostkit.Fs.Is_Link (Path) and then Hash (Data) = Setting ("coverage_cases_sha"),
+               "coverage cases changed");
+      return Parse (Data);
+   end Cases;
+
+   function Gap (Report, Unit_Name : String) return Natural is
+      function Read_Count (Suffix : String) return Natural is
+         Tag : constant String := ASCII.LF & "file_model_runner-" & Unit_Name & "_" & Suffix & "=";
+         Start : constant Natural := Ada.Strings.Fixed.Index (Report, Tag);
+         First : constant Positive := Start + Tag'Length;
+      begin
+         Require (Start > 0 and then Ada.Strings.Fixed.Count (Report, Tag) = 1, "missing unit evidence");
+         return Natural'Value (Report (First .. Ada.Strings.Fixed.Index (Report, "" & ASCII.LF, First) - 1));
+      end Read_Count;
+   begin
+      return Read_Count ("total") - Read_Count ("covered");
+   end Gap;
+
+   function Choose_Case (First, Source : String) return String is
+      Catalog : constant J.Document := Cases;
+      Report : constant String := Files.Read_Raw_File (Source & "/coverage/gcov-summary.txt");
+      Best : U;
+      Largest : Natural := 0;
+   begin
+      for Name of F.Name_Lists.Vector'(["images", "conversation", "templates"]) loop
+         declare
+            Unit_Name : constant String := Name;
+            Id : constant String := Hash ("case:" & Setting ("coverage_cases_sha") & ":" & Unit_Name & ":" & First);
+            Folder : constant String := Spool & Id;
+            Target : constant String := Get (Catalog, Unit_Name & "_target");
+            Missing : constant Natural := Gap (Report, Unit_Name);
+         begin
+            Require (Allowed (Target), "unexpected test target");
+            if Missing > 0 and then not D.Exists (Folder & "/verification.json") then
+               declare
+                  Text : constant String := Files.Read_Raw_File (Source & "/" & Target);
+               begin
+                  if Ada.Strings.Fixed.Count (Text, Get (Catalog, Unit_Name & "_marker")) = 1
+                    and then Ada.Strings.Fixed.Index (Text, Get (Catalog, Unit_Name & "_insert")) = 0
+                  then
+                     if D.Exists (Folder & "/unverified.patch") then return Unit_Name; end if;
+                     if Missing > Largest and then (not D.Exists (Folder) or else
+                       (C.Argument (1) = "--run" and then C.Argument (4) = Id))
+                     then
+                        Best := B (Name);
+                        Largest := Missing;
+                     end if;
+                  end if;
+               end;
+            end if;
+         end;
+      end loop;
+      return T (Best);
+   end Choose_Case;
+
+   function Case_Patch (Unit_Name : String) return String is
+      Catalog : constant J.Document := Cases;
+      Name : constant String := Get (Catalog, Unit_Name & "_target");
+      Marker : constant String := Get (Catalog, Unit_Name & "_marker");
+      Text : constant String := Get (Catalog, Unit_Name & "_insert");
+      Before : constant String := Files.Read_Raw_File (Root & "/" & Name);
+      Where : constant Natural := Ada.Strings.Fixed.Index (Before, Marker);
+      Tree : constant String := "/tmp/focused";
+   begin
+      Require (Allowed (Name) and then Where > 0 and then Ada.Strings.Fixed.Count (Before, Marker) = 1
+               and then Text'Length in 1 .. 4_096 and then Ada.Strings.Fixed.Index (Before, Text) = 0,
+               "inapplicable coverage case");
+      D.Create_Directory (Tree);
+      Require (Run ("/usr/bin/cp", [B ("-R"), B ("tests"), B ("src"), B ("coverage"), B (Tree)],
+                    Root) = "", "candidate copy failed");
+      Files.Write_Raw_File (Tree & "/" & Name, Before (Before'First .. Where - 1) & Text & ASCII.LF
+                            & Before (Where .. Before'Last));
+      return Patch_For (Tree);
+   end Case_Patch;
 
    --  One bounded, tool-free retry for an interrupted private proposal.
    --  The model supplies only a block of statements. It has no workspace
@@ -347,7 +436,7 @@ procedure Improve_Coverage_Candidate is
 
    procedure Process
      (Plan : M.Plan_Revision; Spec : M.Task_Specification; Job : String;
-      Proposal : Boolean := False; Focused : Boolean := False) is
+      Proposal : Boolean := False; Focused : Boolean := False; Unit_Name : String := "") is
       Quality : Improve.Source.Repository;
       Source : constant String := T (Plan.Project.Path);
       procedure Verify is
@@ -374,13 +463,15 @@ procedure Improve_Coverage_Candidate is
       end;
       Prepare (Source);
       Verify;
-      if Focused then
+      if Focused or else Unit_Name /= "" then
          Require (Proposal and then Plan.Project.Id = 4, "wrong retry scope");
          declare
-            Patch : constant String := Focused_Patch (Files.Read_Raw_File (Root & "/coverage/gcov-summary.txt"));
+            Patch : constant String :=
+              (if Unit_Name /= "" then Case_Patch (Unit_Name)
+               else Focused_Patch (Files.Read_Raw_File (Root & "/coverage/gcov-summary.txt")));
          begin
             Verify;
-            Ada.Text_IO.Put (Patch);
+            Emit_Patch (Patch);
          end;
          return;
       end if;
@@ -474,7 +565,12 @@ procedure Improve_Coverage_Candidate is
               D.Exists (Spool & First) and then not D.Exists (Spool & First & "/unverified.patch")
               and then not D.Exists (Spool & First & "/unverified.patch.tmp")
               and then (C.Argument (1) in "--scan" | "--pending" or else C.Argument (4) = Retry);
-            Job : constant String := (if Use_Retry then Retry else First);
+            Unit_Name : constant String :=
+              (if Profile.Has_Member (Profile.Root, "coverage_cases_sha")
+               then Choose_Case (First, T (Project.Path)) else "");
+            Job : constant String :=
+              (if Unit_Name /= "" then Hash ("case:" & Setting ("coverage_cases_sha") & ":" & Unit_Name & ":" & First)
+               elsif Use_Retry then Retry else First);
          begin
             Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled,
                      "proposal authorization changed");
@@ -487,12 +583,13 @@ procedure Improve_Coverage_Candidate is
                Improve.Publication_Authorization.Validate
                  (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Model_Limits);
                if C.Argument (1) = "--pending" then
-                  Ada.Text_IO.Put_Line (Job & " " & T (Plan.Baseline.Source_Id));
+                  Ada.Text_IO.Put_Line (Job & " " & T (Plan.Baseline.Source_Id)
+                                        & (if Unit_Name = "" then "" else " " & Unit_Name));
                else
                   Ada.Text_IO.Put_Line (Job);
                end if;
             elsif C.Argument (4) = Job then
-               Process (Plan, Spec, Job, Proposal => True, Focused => Use_Retry);
+               Process (Plan, Spec, Job, Proposal => True, Focused => Use_Retry, Unit_Name => Unit_Name);
             else
                return False;
             end if;
@@ -560,7 +657,7 @@ procedure Improve_Coverage_Candidate is
       begin
          Require (Patch'Length in 1 .. 1_048_576 and then Ada.Strings.Fixed.Index (Patch, "--- ") = 1,
                   "invalid candidate patch");
-         Files.Write_Text_File (Path & ".tmp", Patch);
+         Files.Write_Raw_File (Path & ".tmp", Patch);
          D.Rename (Path & ".tmp", Path);
          Ada.Text_IO.Put_Line ("independent verification pending " & Job);
       end;
@@ -572,6 +669,8 @@ begin
                and then not Allowed ("tests/src/../src/a.adb") and then not Allowed ("src/example.adb")
                and then not Allowed ("tests/src/config.gpr") and then not Allowed ("tests/src/link/evil.adb"),
                "test path boundary");
+      Require (Gap ("complete=true" & ASCII.LF & "file_model_runner-templates_covered=17" & ASCII.LF
+                    & "file_model_runner-templates_total=29" & ASCII.LF, "templates") = 12, "wrong gap");
       Ada.Text_IO.Put_Line ("candidate scope passed");
       return;
    end if;
@@ -595,6 +694,14 @@ begin
       Poll;
    elsif C.Argument (1) = "--pending" then
       if Enrolled and then Model_Runner_Proposal then return; end if;
+   elsif C.Argument (1) = "--case-test" then
+      Prepare (Setting ("root4"));
+      declare
+         Selected : constant String := Choose_Case ("fixture", Root);
+      begin
+         Require (Selected /= "", "no applicable fixture");
+         Emit_Patch (Case_Patch (Selected));
+      end;
    elsif C.Argument (1) = "--prepare-test" then
       Prepare (Setting ("root3"));
       declare

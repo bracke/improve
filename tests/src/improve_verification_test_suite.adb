@@ -98,6 +98,9 @@ begin
                   if Spec.Category = "coverage-improvement" then
                      Assert (Length (Task_Id) = 0, "duplicate coverage work");
                      Task_Id := Spec.Id;
+                     Assert (Ada.Strings.Fixed.Index (To_String (Spec.Requirements), "coverage/gcov-summary.txt") > 0
+                             and then Ada.Strings.Fixed.Index (To_String (Spec.Requirements), "Run the existing") = 0,
+                             "proposal must use supplied evidence without running the build");
                      Assert (Ada.Strings.Fixed.Index (To_String (Spec.Scope), "tests/src/") > 0
                              and then Ada.Strings.Fixed.Index (To_String (Spec.Goal), "8200") > 0
                              and then Spec.Requires_Review, "coverage work lost its scope, baseline or review");

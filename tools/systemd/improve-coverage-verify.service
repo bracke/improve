@@ -1,5 +1,5 @@
 [Unit]
-Description=Verify Model Runner parser tests and apply measured improvements
+Description=Verify Model Runner tests and apply measured improvements
 After=improve-coverage-candidate.service
 Before=quality-manager-automatic.service
 Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
@@ -15,14 +15,15 @@ ConditionPathExists=%h/.config/quality-manager/automatic/model-runner-tests.enab
 ConditionPathExistsGlob=%h/.local/share/quality-manager/coverage-candidates/*/unverified.patch
 
 [Service]
+EnvironmentFile=%h/.config/quality-manager/automatic/assessment-profile.env
 Type=oneshot
 WorkingDirectory=@RUNNER_ROOT@
 UMask=0077
 LimitCORE=0
 TimeoutStartSec=3h
 KillMode=control-group
-ExecStart=/usr/bin/flock -w 1800 -o %t/quality-manager-coordinator.lock /usr/bin/python3 -IB \
+ExecStart=/usr/bin/flock -n -E 0 -o %t/quality-manager-coordinator.lock /usr/bin/python3 -IB \
     %h/.local/lib/quality-manager/automatic/accept-@ACCEPT_ID@.py \
-    %h/.config/quality-manager/automatic/coverage-@PROFILE_ID@.json @PROFILE_SHA256@ \
+    ${ASSESSMENT_PROFILE} ${ASSESSMENT_DIGEST} \
     %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ @BUILD_SHA256@ \
     %h/.local/lib/quality-manager/automatic/verify-@STAGE_ID@ @STAGE_SHA256@

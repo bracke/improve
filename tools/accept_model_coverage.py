@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Independent, opt-in installation of measured Model Runner parser tests."""
+"""Independent, opt-in installation of measured Model Runner tests."""
 import difflib
 import hashlib
 import json
@@ -81,6 +81,50 @@ def proposal(before, patch):
     return old.replace(MARKER, rendered + MARKER, 1).encode()
 
 
+TARGETS = {
+    "images": Path("tests/src/tests-vision_cases.adb"),
+    "templates": Path("tests/src/tests-coverage_cases-template_value_contracts.adb"),
+    "conversation": TARGET,
+}
+
+
+def reviewed_case(unit, catalog, before, patch):
+    target = TARGETS[unit]
+    need(catalog[unit + "_target"] == str(target), "unexpected test file")
+    old = before.decode()
+    marker = catalog[unit + "_marker"]
+    block = catalog[unit + "_insert"]
+    need(marker and old.count(marker) == 1 and block not in old, "duplicate or stale test")
+    need(0 < len(block) <= 4096 and all(0 < len(line) <= 120 and line.isprintable()
+                                      for line in block.split("\n")), "invalid test lines")
+    new = old.replace(marker, block + "\n" + marker, 1)
+    expected = "".join(difflib.unified_diff(
+        old.splitlines(True), new.splitlines(True), "a/" + str(target), "b/" + str(target)))
+    need(expected.encode() == patch, "proposal differs from the pinned test")
+    return new.encode()
+
+
+RULES = {
+    # Only finite expressions over literals and existing fixture values.
+    "templates": re.compile(
+        r"   Check \(" + r'''"{{ [a-zA-Z0-9_.'|,\[\]() :+-]{1,72} }}"''' + ", " + LITERAL
+        + r"(?:, E\.Template_[A-Za-z_]+)?\);"),
+    "conversation": re.compile(
+        r"   Assert \(Cv\.Unescaped \(" + LITERAL + r"\) = " + LITERAL + ", " + LITERAL + r"\);"),
+    "images": re.compile(
+        r"      Expect_Refusal \(Bytes_Of \(" + LITERAL + r'\), "(?:format|(?:ppm|png) [a-z ]+)"\);'),
+}
+
+
+def literal_case(unit, catalog, before, patch):
+    lines = [line[1:] for line in patch.decode("ascii").splitlines()[2:] if line.startswith("+")]
+    need(1 <= len(lines) <= 16 and len(set(lines)) == len(lines), "invalid case count")
+    for line in lines:
+        need(len(line) <= 120 and RULES[unit].fullmatch(line) and line.encode() not in before,
+             "outside literal test grammar")
+    return reviewed_case(unit, {**catalog, unit + "_insert": "\n".join(lines)}, before, patch)
+
+
 def report(data):
     rows = [s.split("=", 1) for s in data.decode("ascii").splitlines() if s]
     info = dict(rows)
@@ -89,7 +133,12 @@ def report(data):
     for key in ("source_fingerprint", "toolchain_fingerprint"):
         need(re.fullmatch("[0-9a-f]{16}", info[key]), "invalid identity")
     units = {k[:-6] for k in info if k.endswith("_total") and k.startswith("file_")}
-    need("file_model_runner-tools" in units and len(info) == 6 + 2 * len(units), "invalid inventory")
+    keys = {"complete", "inventory", "covered", "total", "source_fingerprint", "toolchain_fingerprint"}
+    for unit in units:
+        need(re.fullmatch(r"file_[a-zA-Z0-9_-]+", unit), "invalid unit name")
+        keys.update((unit + "_covered", unit + "_total"))
+    keys.update(k for k in info if k.startswith("excluded_") and info[k] == "coverage-driver")
+    need(units and info.keys() == keys, "invalid inventory")
     for unit in units:
         need(0 <= int(info[unit + "_covered"]) <= int(info[unit + "_total"]), "invalid counts")
     for count in ("covered", "total"):
@@ -97,11 +146,20 @@ def report(data):
     return info
 
 
-def improved(old, new):
+def gained(old, new, unit):
+    """Compare project and production unit counts across matching gcov inventories."""
+    key = "file_" + unit + "_covered"
+    need(key in old, "missing target evidence")
     need(old.keys() == new.keys() and old["toolchain_fingerprint"] == new["toolchain_fingerprint"]
          and old["source_fingerprint"] != new["source_fingerprint"]
          and all(old[k] == new[k] for k in old if k.endswith("_total")), "incomparable measurement")
-    return all(int(new[k]) > int(old[k]) for k in ("covered", "file_model_runner-tools_covered"))
+    need(all(old[k] == new[k] for k in old if k.startswith("excluded_")), "changed exclusions")
+    return int(new["covered"]) > int(old["covered"]) and int(new[key]) > int(old[key])
+
+
+def improved(old, new, unit="tools"):
+    need(unit == "tools" or unit in TARGETS, "unsupported coverage target")
+    return gained(old, new, "model_runner-" + unit)
 
 
 def publish(path, data, mode=0o600):
@@ -132,6 +190,10 @@ def run():
             Path("tools/automatic_integration/coverage_report.gpr"): settings["coverage_project_sha"],
             Path("tools/automatic_integration/qm_coverage_report.adb"): settings["coverage_report_sha"]}
 
+    catalog_path = Path(settings["root3"]) / "tools/model_coverage_cases.json"
+    if "coverage_cases_sha" in settings:
+        pins[catalog_path] = settings["coverage_cases_sha"]
+
     def current():
         read(CONFIG.parent / "isolated-assessment.enabled")
         for flag in FLAGS:
@@ -144,37 +206,65 @@ def run():
     if not pending:
         print("No current Model Runner proposal")
         return
-    job, source = pending.split()
+    job, source, *extra = pending.split()
+    need(not extra or (len(extra) == 1 and extra[0] in TARGETS and catalog_path in pins), "invalid case")
+    unit = extra[0] if extra else "tools"
+    target = TARGETS[unit] if extra else TARGET
     need(re.fullmatch("[0-9a-f]{64}", job), "invalid reservation")
     folder = SPOOL / job
     receipt = folder / "verification.json"
     if receipt.exists():
         return
     path = folder / "unverified.patch"
-    patch, before, baseline = read(path), read(TARGET), read(REPORT)
+    patch = read(path)
+    literal = False
+    if not extra and catalog_path in pins:
+        for family, candidate_target in TARGETS.items():
+            if patch.startswith(("--- a/" + str(candidate_target) + "\n").encode()) and (
+                    family != "conversation" or b"+   Assert (Cv.Unescaped (" in patch):
+                unit, target, literal = family, candidate_target, True
+                break
+    before, baseline = read(target, 524288), read(REPORT)
     old = report(baseline)
+    need("file_model_runner-tools_total" in old and not any(k.startswith("excluded_") for k in old),
+         "unexpected Model Runner inventory")
     need(old["source_fingerprint"] == source, "report and assessment disagree")
     need(old["toolchain_fingerprint"] == settings["toolchain"], "wrong toolchain")
     try:
-        after = proposal(before, patch)
+        if extra or literal:
+            raw_cases = read(catalog_path)
+            need(sha(raw_cases) == pins[catalog_path], "changed test definitions")
+            check = literal_case if literal else reviewed_case
+            after = check(unit, json.loads(raw_cases), before, patch)
+        else:
+            after = proposal(before, patch)
     except ValueError as exc:
-        print("Outside automatic parser scope, retained for review:", exc)
+        print("Outside automatic test scope, retained for review:", exc)
         return
     print("Independently testing", job, flush=True)
-    output = subprocess.check_output(
-        [LAUNCH, "/bin/bash", stage, old["source_fingerprint"], settings["toolchain"],
-         settings["coverage_refresh_sha"]], input=after,
-        env={"HOME": settings["home"], "PATH": settings["path"], "LANG": "C.UTF-8",
-             "PHASE12_RENDER_DEVICE": "/dev/dri/renderD128"})
-    digest, data = output.split(b"\n", 1)
-    need(digest.decode() == sha(after) and len(data) <= 262144, "unexpected tested content")
-    new = report(data)
-    accept = improved(old, new)
-    need(current() == pending and read(path) == patch and read(REPORT) == baseline and read(TARGET) == before,
+    def measure(content, mode):
+        output = subprocess.check_output(
+            [LAUNCH, "/bin/bash", stage, source, settings["toolchain"],
+             settings["coverage_refresh_sha"], target, mode], input=content,
+            env={"HOME": settings["home"], "PATH": settings["path"], "LANG": "C.UTF-8",
+                 "PHASE12_RENDER_DEVICE": "/dev/dri/renderD128"})
+        digest, data = output.split(b"\n", 1)
+        need(digest.decode() == sha(content) and len(data) <= 262144, "unexpected tested content")
+        return report(data), data
+
+    # A portable report may lack device counters. Compare like with like.
+    reference, reference_data = measure(before, "reference")
+    need(reference["source_fingerprint"] == source, "reference source changed")
+    new, data = measure(after, "candidate")
+    accept = improved(reference, new, unit) and improved(old, new, unit)
+    need(current() == pending and read(path) == patch and read(REPORT) == baseline and read(target, 524288) == before,
          "proposal or inputs changed during verification")
     result = dict(job=job, patch=sha(patch), source=old["source_fingerprint"],
                   candidate=new["source_fingerprint"], tested=sha(after), report=sha(data),
-                  before=int(old["covered"]), after=int(new["covered"]), total=int(new["total"]),
+                  target=unit, reference_report=sha(reference_data), previous=int(old["covered"]),
+                  before=int(reference["covered"]), after=int(new["covered"]), total=int(new["total"]),
+                  unit_before=int(reference["file_model_runner-" + unit + "_covered"]),
+                  unit_after=int(new["file_model_runner-" + unit + "_covered"]),
                   suite="sandbox+interactive+snapshots+device+confinement", accepted=accept)
     if accept:
         prior = REPORT.parent / ("prior-" + sha(baseline)[:12] + ".txt")
@@ -182,8 +272,8 @@ def run():
             need(read(prior) == baseline, "prior report collision")
         else:
             publish(prior, baseline)
-        need(read(TARGET) == before, "concurrent edit")
-        publish(TARGET, after, TARGET.stat().st_mode & 0o777)
+        need(read(target, 524288) == before, "concurrent edit")
+        publish(target, after, target.stat().st_mode & 0o777)
         # Quality Manager detects a stale report and refreshes it even if
         # interrupted between the two atomic replacements.
         publish(REPORT, data)

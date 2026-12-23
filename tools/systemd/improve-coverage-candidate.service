@@ -11,6 +11,7 @@ ConditionPathExists=%h/.config/quality-manager/automatic/coverage-enabled
 ConditionPathExists=%h/.config/quality-manager/isolated-assessment.enabled
 
 [Service]
+EnvironmentFile=%h/.config/quality-manager/automatic/assessment-profile.env
 Type=oneshot
 WorkingDirectory=@RUNNER_ROOT@
 UMask=0077
@@ -19,4 +20,4 @@ TimeoutStartSec=105min
 KillMode=control-group
 # Skip a redundant poll while the previous suite still owns the coordinator.
 ExecCondition=/bin/sh -c 'test "$$(/usr/bin/systemctl --user show improve-coverage-verify.service -p MainPID --value)" = 0'
-ExecStart=/usr/bin/flock -w 1800 -o %t/quality-manager-coordinator.lock %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ --poll %h/.config/quality-manager/automatic/profile.json @PROFILE_SHA256@
+ExecStart=/usr/bin/flock -n -E 0 -o %t/quality-manager-coordinator.lock %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ --poll ${ASSESSMENT_PROFILE} ${ASSESSMENT_DIGEST}
