@@ -1,6 +1,10 @@
 [Unit]
 Description=Prepare isolated test patches for Improve coverage tasks
 After=quality-manager-automatic.service
+Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
+Before=quality-manager-audit-measure.service quality-manager-audit-qualify.service quality-manager-integration.service
+Before=quality-manager-repair-publish.service quality-manager-repair-execute.service quality-manager-repair-check.service
+Before=quality-manager-low-risk-improve.service quality-manager-low-risk-quality_manager.service
 ConditionPathExists=%h/.config/quality-manager/automatic/enabled
 ConditionPathExists=%h/.config/quality-manager/automatic/coverage-enabled
 ConditionPathExists=%h/.config/quality-manager/isolated-assessment.enabled

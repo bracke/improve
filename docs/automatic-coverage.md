@@ -24,6 +24,14 @@ private stores. This grants no approval in the live Improve database.
 The exported patch still requires independent verification and integration.
 The existing approved-plan workflow remains available to all five projects.
 
+If the private project 4 attempt left no patch or partial patch, the timer
+can reserve one separate retry for a measured gap in Model_Runner.Tools.
+The retry asks the pinned local model for up to 512 tokens of test statements
+for the Tools.Read storage boundary and reuse after failure. It has no agent tools. The worker
+inserts the proposed statements at a fixed point in the existing test body
+inside the sandbox and checks the resulting diff. It never executes model
+output. Both attempts retain their own reservations.
+
 The worker uses the pinned Model Runner executable and configured model.
 The private project contains source, test source and per-unit coverage data.
 The agent reads the existing report. It cannot run a build, start a process,
@@ -49,8 +57,8 @@ authorization. Removing that marker stops new polls. Each service pins the profi
 ## Reviewing output
 
 A directory named by the plan content, revision and task digest reserves a
-single attempt. A failed or interrupted job leaves its reservation and needs
-review. Check the user journal for improve-coverage-candidate.service.
+single attempt. A failed job keeps its reservation. After the optional Model
+Runner retry, unresolved work needs review. Check the user journal for improve-coverage-candidate.service.
 The private launcher discards all scratch files on exit.
 
 A successful attempt leaves only `unverified.patch` in the reservation.

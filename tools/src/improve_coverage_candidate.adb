@@ -253,12 +253,101 @@ procedure Improve_Coverage_Candidate is
       end;
    end Export;
 
+   --  One bounded, tool-free retry for an interrupted private proposal.
+   --  The model supplies only a block of statements. It has no workspace
+   --  actions, and the worker only exports a diff for independent review.
+   function Focused_Patch (Report : String) return String is
+      Name : constant String := "tests/src/tests-coverage_cases-memory_and_tool_contracts.adb";
+      Before : constant String := Files.Read_Raw_File (Root & "/" & Name);
+      Marker : constant String := "   Tp.Close (Template);" & ASCII.LF & "   Tools.Close (Offered);";
+      Where : constant Natural := Ada.Strings.Fixed.Index (Before, Marker);
+      Tree : constant String := "/tmp/focused";
+      LF : constant Character := ASCII.LF;
+      function Count (Suffix : String) return Natural is
+         Tag : constant String := LF & "file_model_runner-tools_" & Suffix & "=";
+         Start : constant Natural := Ada.Strings.Fixed.Index (Report, Tag);
+         First : constant Positive := Start + Tag'Length;
+      begin
+         Require (Start > 0 and then Ada.Strings.Fixed.Count (Report, Tag) = 1, "missing unit evidence");
+         return Natural'Value (Report (First .. Ada.Strings.Fixed.Index (Report, "" & LF, First) - 1));
+      end Count;
+      Hits : constant Natural := Count ("covered");
+      Total : constant Natural := Count ("total");
+      API : constant String := Files.Read_Raw_File (Root & "/src/library/model_runner-tools.ads");
+      Last : constant Natural := Ada.Strings.Fixed.Index (API, "function Tool_Name");
+   begin
+      Require (Hits < Total and then Where > 0 and then Last > 1, "no applicable tool parser gap");
+      Files.Write_Text_File
+        ("/tmp/request.txt",
+         "Write only executable Ada 2022 statements to insert into an existing AUnit test. No markdown or prose."
+         & LF & "Model_Runner.Tools has" & Natural'Image (Total - Hits) & " uncovered production lines."
+         & LF & "Exercise Tools.Read failing after a valid first definition in a JSON array, then succeeding on reuse."
+         & LF & "Use exactly this JSON skeleton: [{""name"":""a""},{""name"":""b"",""d"":""PADDING""}]"
+         & LF & "Replace PADDING by concatenating String'(1 .. Tools.Max_Definition_Bytes - 36 => 'x')."
+         & LF & "With canonical spaces and the first stored name this leaves no room for the second name."
+         & LF & "Assert Status.Code = E.Tools_Too_Large and Tools.Count (Offered) = 0 after failure."
+         & LF & "Then read one small valid object and assert E.Is_Ok (Status) and Tools.Count (Offered) = 1."
+         & LF & "Always use Tools.Read (Offered, ..., Status), never bare Read. Use Assert (condition, message)."
+         & LF & "Indent statements three spaces."
+         & LF & "Offered : Tools.Definitions and Status : E.Error_Info already exist. E renames Model_Runner.Errors."
+         & LF & "Use doubled quotes inside Ada string literals. No declarations, I/O, tool calls or exception handlers."
+         & LF & "Package contract:" & LF & API (API'First .. Last - 1));
+      declare
+         Raw : constant String := Run
+           (Runner, [B ("run"), B (Setting ("model")), B ("--no-think"), B ("--hide-reasoning"), B ("--quiet"),
+                     B ("--prompt-file"), B ("/tmp/request.txt"), B ("--temperature"), B ("0"),
+                     B ("--context-size"), B ("4096"), B ("--max-tokens"), B ("512")]);
+         Space : constant Ada.Strings.Maps.Character_Set := Ada.Strings.Maps.To_Set (" " & LF);
+         function Statements return String is
+            Result : U;
+            Input : constant String := Raw & LF;
+            First : Positive := Input'First;
+         begin
+            for I in Input'Range loop
+               if Input (I) = LF then
+                  declare
+                     Line : constant String := Ada.Strings.Fixed.Trim (Input (First .. I - 1), Space, Space);
+                  begin
+                     --  Offered is limited and already initialized by the test.
+                     if Line not in "" | "```ada" | "```" | "Offered := (others => <>);" then
+                        Require ((Ada.Strings.Fixed.Index (Line, "Tools.Read (") = 1
+                                  or else Ada.Strings.Fixed.Index (Line, "Assert (") = 1)
+                                 and then Line (Line'Last) = ';'
+                                 and then Ada.Strings.Fixed.Count (Line, ";") = 1, "unexpected statement");
+                        if Length (Result) > 0 then Append (Result, LF); end if;
+                        Append (Result, "   " & Line);
+                     end if;
+                  end;
+                  First := I + 1;
+               end if;
+            end loop;
+            return T (Result);
+         end Statements;
+         Text : constant String := Statements;
+      begin
+         Require (Text'Length in 1 .. 4_096 and then Ada.Strings.Fixed.Count (Text, "Tools.Read") = 2
+                  and then Ada.Strings.Fixed.Count (Text, "Assert") >= 2
+                  and then Ada.Strings.Fixed.Index (Text, "E.Tools_Too_Large") > 0
+                  and then Ada.Strings.Fixed.Index (Text, "Tools.Max_Definition_Bytes") > 0
+                  and then Ada.Strings.Fixed.Count (Text, "Tools.Count") >= 2
+                  and then Ada.Strings.Fixed.Index (Text, "```") = 0
+                  and then (for all Ch of Text => Ch = LF or else Ch in ' ' .. '~'), "invalid test proposal");
+         D.Create_Directory (Tree);
+         Require (Run ("/usr/bin/cp", [B ("-R"), B ("tests"), B ("src"), B ("coverage"), B (Tree)],
+                       Root) = "", "candidate copy failed");
+         Files.Write_Raw_File (Tree & "/" & Name, Before (Before'First .. Where - 1) & Text & LF
+                                & Before (Where .. Before'Last));
+         return Patch_For (Tree);
+      end;
+   end Focused_Patch;
+
    --  Match the installed planning profile for the large Model Runner fixtures.
    Model_Limits : constant Improve.Config.Evidence_Limits :=
      (Source_File_Bytes => 268_435_456, Source_Total_Bytes => 1_073_741_824, others => <>);
 
    procedure Process
-     (Plan : M.Plan_Revision; Spec : M.Task_Specification; Job : String; Proposal : Boolean := False) is
+     (Plan : M.Plan_Revision; Spec : M.Task_Specification; Job : String;
+      Proposal : Boolean := False; Focused : Boolean := False) is
       Quality : Improve.Source.Repository;
       Source : constant String := T (Plan.Project.Path);
       procedure Verify is
@@ -285,6 +374,16 @@ procedure Improve_Coverage_Candidate is
       end;
       Prepare (Source);
       Verify;
+      if Focused then
+         Require (Proposal and then Plan.Project.Id = 4, "wrong retry scope");
+         declare
+            Patch : constant String := Focused_Patch (Files.Read_Raw_File (Root & "/coverage/gcov-summary.txt"));
+         begin
+            Verify;
+            Ada.Text_IO.Put (Patch);
+         end;
+         return;
+      end if;
       declare
          Published : constant Improve.Workflow.Publication_Result := Improve.Workflow.Publish
            (Root, Job, Plan, "coverage_test", Selected_Task_Ids => [Spec.Id]);
@@ -360,7 +459,13 @@ procedure Improve_Coverage_Candidate is
             --  Fresh private stores assign different publication IDs. Bind
             --  the reservation to the deterministic finding, source and task
             --  contract, independent of the private storage instance.
-            Job : constant String := Hash ("tests-only-v1:" & Setting ("quality_id") & ":" & T (Draft.Fingerprint));
+            First : constant String := Hash ("tests-only-v1:" & Setting ("quality_id") & ":" & T (Draft.Fingerprint));
+            Retry : constant String := Hash ("tools-read-v1:" & First);
+            Use_Retry : constant Boolean :=
+              D.Exists (Spool & First) and then not D.Exists (Spool & First & "/unverified.patch")
+              and then not D.Exists (Spool & First & "/unverified.patch.tmp")
+              and then (C.Argument (1) = "--scan" or else C.Argument (4) = Retry);
+            Job : constant String := (if Use_Retry then Retry else First);
          begin
             Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled,
                      "proposal authorization changed");
@@ -370,7 +475,7 @@ procedure Improve_Coverage_Candidate is
                  (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Model_Limits);
                Ada.Text_IO.Put_Line (Job);
             elsif C.Argument (4) = Job then
-               Process (Plan, Spec, Job, Proposal => True);
+               Process (Plan, Spec, Job, Proposal => True, Focused => Use_Retry);
             else
                return False;
             end if;
