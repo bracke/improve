@@ -65,3 +65,53 @@ A successful attempt leaves only `unverified.patch` in the reservation.
 Treat it as untrusted input. Independent verification must run the full suite
 and measure coverage for that candidate before accepting it. The timer never
 marks a task verified, applies a patch, approves a plan or activates a release.
+
+## Independent acceptance of Model Runner parser tests
+
+The candidate service also queues `improve-coverage-verify.service`. This
+separate worker requires the proposal opt-in, `integration-enabled` and
+`model-runner-tests.enabled`. Remove the last marker to return to proposals
+only. The verifier takes the same coordinator lock as automatic assessments.
+It uses the producer's read-only `--pending PROFILE SHA256 ""` lookup in
+a fresh private launcher before and after the tests. The lookup returns
+the deterministic reservation and assessed source identity only for the
+current registered Model Runner finding.
+
+The independent verifier reconstructs one insertion before template cleanup
+in `tests/src/tests-coverage_cases-memory_and_tool_contracts.adb`. Only
+literal JSON input to Tools.Read, bounded string padding and assertions
+about status and count are eligible. The verifier compares the entire
+unified diff with its reconstruction and wraps long concatenations before
+testing. Other proposals remain available for review. The original patch
+is never executed as a command or applied directly to the checkout.
+
+The private launcher uses the configured coverage collector, pinned by
+digest. The instrumented suite, interactive case and snapshots produce
+the same measurement group as the baseline. The device refusal case
+requires the render node /dev/dri/renderD128. The remaining cases run in
+the disposable confinement guest. Their counters stay outside the comparison. The standard group also
+has access to the render node. When comparing against an older device-free
+run, report changes in device coverage separately. The verifier always
+requires a gain in the parser itself. The test environment uses the pinned
+assessment PATH, including npm for the shipped-template test.
+The worker checks the source, tested file digest, complete inventory,
+toolchain, totals and per-unit counts. Both the project and Model_Runner.Tools
+must gain covered lines. A passing run without a gain records a negative
+decision. Failed builds or interrupted verification are retried by later
+polls. No test failure authorizes an edit.
+
+Successful verification installs the exact tested file and the matching
+coverage report by atomic replacement, preserving the previous report.
+Quality Manager refreshes stale reports if interrupted between replacements.
+The reservation keeps a small verification.json receipt. The worker does
+not commit changes, push branches, sign native approvals or activate releases.
+
+Install the rebuilt candidate executable, accept_model_coverage.py and
+verify-model-coverage in the private automatic binary directory under
+coverage-BUILD_ID, accept-ACCEPT_ID.py and verify-STAGE_ID. Use the first
+12 hex digits of each SHA-256 for IDs. Render both service templates using
+those IDs, the full build, stage and profile SHA-256 values, the profile ID
+and the absolute Model Runner root. Verify both units with systemd-analyze
+--user verify and reload the user manager. The candidate timer schedules
+both services. Run tools/test_accept_model_coverage.py with python3 -IB
+inside the private launcher for negative patch and evidence tests.

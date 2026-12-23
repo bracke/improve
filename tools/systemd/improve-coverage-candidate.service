@@ -1,6 +1,7 @@
 [Unit]
 Description=Prepare isolated test patches for Improve coverage tasks
-After=quality-manager-automatic.service
+Before=quality-manager-automatic.service
+Wants=improve-coverage-verify.service
 Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
 Before=quality-manager-audit-measure.service quality-manager-audit-qualify.service quality-manager-integration.service
 Before=quality-manager-repair-publish.service quality-manager-repair-execute.service quality-manager-repair-check.service
@@ -16,4 +17,6 @@ UMask=0077
 LimitCORE=0
 TimeoutStartSec=105min
 KillMode=control-group
+# Skip a redundant poll while the previous suite still owns the coordinator.
+ExecCondition=/bin/sh -c 'test "$$(/usr/bin/systemctl --user show improve-coverage-verify.service -p MainPID --value)" = 0'
 ExecStart=/usr/bin/flock -w 1800 -o %t/quality-manager-coordinator.lock %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ --poll %h/.config/quality-manager/automatic/profile.json @PROFILE_SHA256@

@@ -1,0 +1,28 @@
+[Unit]
+Description=Verify Model Runner parser tests and apply measured improvements
+After=improve-coverage-candidate.service
+Before=quality-manager-automatic.service
+Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
+Before=quality-manager-audit-measure.service quality-manager-audit-qualify.service quality-manager-integration.service
+Before=quality-manager-repair-publish.service quality-manager-repair-execute.service quality-manager-repair-check.service
+Before=quality-manager-low-risk-improve.service quality-manager-low-risk-quality_manager.service
+ConditionPathExists=%h/.config/quality-manager/isolated-assessment.enabled
+ConditionPathExists=%h/.config/quality-manager/automatic/enabled
+ConditionPathExists=%h/.config/quality-manager/automatic/integration-enabled
+ConditionPathExists=%h/.config/quality-manager/automatic/coverage-enabled
+ConditionPathExists=%h/.config/quality-manager/automatic/model-runner-proposals.enabled
+ConditionPathExists=%h/.config/quality-manager/automatic/model-runner-tests.enabled
+ConditionPathExistsGlob=%h/.local/share/quality-manager/coverage-candidates/*/unverified.patch
+
+[Service]
+Type=oneshot
+WorkingDirectory=@RUNNER_ROOT@
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=3h
+KillMode=control-group
+ExecStart=/usr/bin/flock -w 1800 -o %t/quality-manager-coordinator.lock /usr/bin/python3 -IB \
+    %h/.local/lib/quality-manager/automatic/accept-@ACCEPT_ID@.py \
+    %h/.config/quality-manager/automatic/coverage-@PROFILE_ID@.json @PROFILE_SHA256@ \
+    %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ @BUILD_SHA256@ \
+    %h/.local/lib/quality-manager/automatic/verify-@STAGE_ID@ @STAGE_SHA256@

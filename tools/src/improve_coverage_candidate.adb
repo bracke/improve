@@ -464,16 +464,24 @@ procedure Improve_Coverage_Candidate is
             Use_Retry : constant Boolean :=
               D.Exists (Spool & First) and then not D.Exists (Spool & First & "/unverified.patch")
               and then not D.Exists (Spool & First & "/unverified.patch.tmp")
-              and then (C.Argument (1) = "--scan" or else C.Argument (4) = Retry);
+              and then (C.Argument (1) in "--scan" | "--pending" or else C.Argument (4) = Retry);
             Job : constant String := (if Use_Retry then Retry else First);
          begin
             Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled,
                      "proposal authorization changed");
-            if C.Argument (1) = "--scan" then
-               if D.Exists (Spool & Job) then return False; end if;
+            if C.Argument (1) in "--scan" | "--pending" then
+               if C.Argument (1) = "--pending" then
+                  if not D.Exists (Spool & Job & "/unverified.patch") then return False; end if;
+               elsif D.Exists (Spool & Job) then
+                  return False;
+               end if;
                Improve.Publication_Authorization.Validate
                  (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Model_Limits);
-               Ada.Text_IO.Put_Line (Job);
+               if C.Argument (1) = "--pending" then
+                  Ada.Text_IO.Put_Line (Job & " " & T (Plan.Baseline.Source_Id));
+               else
+                  Ada.Text_IO.Put_Line (Job);
+               end if;
             elsif C.Argument (4) = Job then
                Process (Plan, Spec, Job, Proposal => True, Focused => Use_Retry);
             else
@@ -576,6 +584,8 @@ begin
    if C.Argument (1) = "--poll" then
       Require (D.Current_Directory = Setting ("root4"), "poll from model_runner root");
       Poll;
+   elsif C.Argument (1) = "--pending" then
+      if Enrolled and then Model_Runner_Proposal then return; end if;
    elsif C.Argument (1) = "--prepare-test" then
       Prepare (Setting ("root3"));
       declare
