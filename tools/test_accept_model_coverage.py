@@ -53,7 +53,9 @@ class Acceptance(unittest.TestCase):
             verify = api["reviewed_case"]
             with self.subTest(unit=unit):
                 self.assertEqual(verify(unit, cases, old.encode(), patch), new.encode())
-                for bad in (patch + b"+   null;\n", patch.replace(b"tests/src/", b"src/"), patch * 2):
+                self.assertEqual(verify(unit, cases, old.encode(), patch[:-1]), new.encode())
+                for bad in (patch + b"+   null;\n", patch.replace(b"tests/src/", b"src/"), patch * 2,
+                            patch[:-2], patch + b"\n", patch.replace(b"\n", b"\r\n")):
                     with self.assertRaises(ValueError):
                         verify(unit, cases, old.encode(), bad)
                 with self.assertRaises(ValueError):

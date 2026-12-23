@@ -40,6 +40,12 @@ def read(path, limit=262144):
     return path.read_bytes()
 
 
+def same_diff(expected, patch):
+    # GNAT.Expect can consume the final LF during command capture.
+    # Preserve the reservation bytes and compare every other byte exactly.
+    return expected.encode() == (patch if patch.endswith(b"\n") else patch + b"\n")
+
+
 def proposal(before, patch):
     # Reconstruct a single insertion. No deletion, registration, arbitrary
     # statement, renamed file or additional hunk can reach the compiler.
@@ -63,7 +69,7 @@ def proposal(before, patch):
     new = old.replace(MARKER, block + MARKER, 1)
     expected = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
                                             "a/" + str(TARGET), "b/" + str(TARGET)))
-    need(expected.encode() == patch, "unexpected diff")
+    need(same_diff(expected, patch), "unexpected diff")
     # Only wrap at a validated concatenation boundary outside a string.
     # Preserve the exported bytes as evidence and test the rendered bytes.
     formatted = []
@@ -100,7 +106,7 @@ def reviewed_case(unit, catalog, before, patch):
     new = old.replace(marker, block + "\n" + marker, 1)
     expected = "".join(difflib.unified_diff(
         old.splitlines(True), new.splitlines(True), "a/" + str(target), "b/" + str(target)))
-    need(expected.encode() == patch, "proposal differs from the pinned test")
+    need(same_diff(expected, patch), "proposal differs from the pinned test")
     return new.encode()
 
 
