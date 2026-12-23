@@ -294,6 +294,12 @@ package body Improve.Source is
       return Ada_Quality.Reporting.Snapshot_Identity (Item.Session);
    end Identity;
 
+   function Durable_Identity (Item : Repository) return String is
+   begin
+      Require_Open (Item);
+      return Ada_Quality.Reporting.Database_Identity (Item.Session);
+   end Durable_Identity;
+
    function Database_Identity (Item : Repository) return String is
    begin
       Require_Open (Item);

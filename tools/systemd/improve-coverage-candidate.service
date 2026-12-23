@@ -1,5 +1,6 @@
 [Unit]
-Description=Prepare isolated test patches for approved Improve coverage tasks
+Description=Prepare isolated test patches for Improve coverage tasks
+After=quality-manager-automatic.service
 ConditionPathExists=%h/.config/quality-manager/automatic/enabled
 ConditionPathExists=%h/.config/quality-manager/automatic/coverage-enabled
 ConditionPathExists=%h/.config/quality-manager/isolated-assessment.enabled
@@ -9,6 +10,6 @@ Type=oneshot
 WorkingDirectory=@RUNNER_ROOT@
 UMask=0077
 LimitCORE=0
-TimeoutStartSec=75min
+TimeoutStartSec=105min
 KillMode=control-group
-ExecStart=%h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ --poll %h/.config/quality-manager/automatic/profile.json @PROFILE_SHA256@
+ExecStart=/usr/bin/flock -w 1800 -o %t/quality-manager-coordinator.lock %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ --poll %h/.config/quality-manager/automatic/profile.json @PROFILE_SHA256@

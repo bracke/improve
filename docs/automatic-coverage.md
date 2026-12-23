@@ -8,6 +8,22 @@ Investigations and tasks with dependencies are excluded. The worker checks
 publication authorization and the latest completed run before execution and
 again before exporting the patch.
 
+## Model Runner test proposals
+
+A separate opt-in permits private test proposals for project 4. In a pinned
+coverage profile set `model_runner_proposals` to `tests-only-v1` and create
+`model-runner-proposals.enabled` beside the profile in the automatic
+configuration directory. Removing the marker stops new proposals.
+
+This path reads the latest completed Model Runner assessment directly.
+It requires a matching database path and UUID, registered native project,
+toolchain, policy, source binding and exactly one measured TST-03 remediation
+finding. Improve generates a single test-only task in a disposable store.
+Its deterministic planner fingerprint identifies the reservation across
+private stores. This grants no approval in the live Improve database.
+The exported patch still requires independent verification and integration.
+The existing approved-plan workflow remains available to all five projects.
+
 The worker uses the pinned Model Runner executable and configured model.
 The private project contains source, test source and per-unit coverage data.
 The agent reads the existing report. It cannot run a build, start a process,
@@ -28,8 +44,7 @@ with the absolute Model Runner root, build ID and pinned automatic assessment
 profile SHA-256. Create a private directory at
 `~/.local/share/quality-manager/coverage-candidates`. Enable the user timer
 and create `coverage-enabled` alongside the profile only with the operator's
-authorization. Removing that marker stops new polls. A profile change requires
-a new pin in both services.
+authorization. Removing that marker stops new polls. Each service pins the profile it uses. Update the digest when that profile changes.
 
 ## Reviewing output
 

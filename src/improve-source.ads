@@ -46,6 +46,11 @@ package Improve.Source is
    --  @param Item Open repository.
    --  @return Snapshot identity.
 
+   function Durable_Identity (Item : Repository) return String;
+   --  Read the Ada Quality database UUID from this same reporting snapshot.
+   --  @param Item Open quality repository.
+   --  @return Durable database identity independent of its path.
+
    function Database_Identity (Item : Repository) return String;
    --  Return the canonical identity of the open Ada Quality database.
    --  @param Item Open repository.

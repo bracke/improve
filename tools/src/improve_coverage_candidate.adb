@@ -10,6 +10,10 @@ with Ada_Quality.Types;
 with GNAT.SHA256;
 with Hostkit.Fs;
 with Improve.Model;
+with Improve.Config;
+with Improve.Findings;
+with Improve.Planner;
+with Improve.Source_Bindings;
 with Improve.Publication_Authorization;
 with Improve.Source;
 with Improve.Storage;
@@ -26,7 +30,7 @@ with Model_Runner.Framework.Transitions;
 with Project_Tools.Files;
 with Project_Tools.Processes;
 
---  Produce an unverified test-only patch from one exact, independently approved Improve revision.
+--  Produce unverified test-only patches from approved revisions or enrolled private test proposals.
 procedure Improve_Coverage_Candidate is
    package C renames Ada.Command_Line;
    package D renames Ada.Directories;
@@ -142,7 +146,7 @@ procedure Improve_Coverage_Candidate is
       S.Close (Native);
    end Prepare;
 
-   procedure Accept_Task (Id : String) is
+   procedure Accept_Task (Id : String; Reason : String := "exact Improve revision approved") is
       Native : S.Store;
       Report : S.Recovery_Report;
       Status : Model_Runner.Errors.Error_Info;
@@ -150,7 +154,7 @@ procedure Improve_Coverage_Candidate is
    begin
       S.Open (Native, Root, Report, Status);
       Require (Model_Runner.Errors.Is_Ok (Status), "private workflow unavailable");
-      F.Tasks.Move (Native, Change, Id, "accepted", "exact Improve revision approved",
+      F.Tasks.Move (Native, Change, Id, "accepted", Reason,
                     Status => Status, Actor => F.Transitions.User);
       Require (Model_Runner.Errors.Is_Ok (Status), "candidate not accepted");
       S.Commit (Native, Change, Status);
@@ -249,13 +253,21 @@ procedure Improve_Coverage_Candidate is
       end;
    end Export;
 
-   procedure Process (Plan : M.Plan_Revision; Spec : M.Task_Specification; Job : String) is
+   --  Match the installed planning profile for the large Model Runner fixtures.
+   Model_Limits : constant Improve.Config.Evidence_Limits :=
+     (Source_File_Bytes => 268_435_456, Source_Total_Bytes => 1_073_741_824, others => <>);
+
+   procedure Process
+     (Plan : M.Plan_Revision; Spec : M.Task_Specification; Job : String; Proposal : Boolean := False) is
       Quality : Improve.Source.Repository;
       Source : constant String := T (Plan.Project.Path);
       procedure Verify is
       begin
-         Improve.Publication_Authorization.Validate (Plan, State & "improve.db", State & "quality.db");
+         Improve.Publication_Authorization.Validate
+           (Plan, State & "improve.db", State & "quality.db",
+            Evidence_Limits => (if Plan.Project.Id = 4 then Model_Limits else Improve.Config.Default_Evidence_Limits));
          Improve.Source.Open (Quality, State & "quality.db");
+         Require (Improve.Source.Durable_Identity (Quality) = Setting ("quality_id"), "quality database changed");
          Require (Improve.Source.Latest_Completed_Run (Quality, Plan.Project) = Plan.Baseline.Run_Id,
                   "assessment superseded");
          Improve.Source.Close (Quality);
@@ -280,7 +292,8 @@ procedure Improve_Coverage_Candidate is
       begin
          Require (Natural (Published.Tasks.Length) = 1 and then Published.Tasks.First_Element.Improve_Id = Spec.Id,
                   "wrong publication");
-         Accept_Task (Task_Id);
+         Accept_Task (Task_Id, (if Proposal then "operator enrolled private Model Runner test proposal"
+                                else "exact Improve revision approved"));
          declare
             Workspace : constant String := Execute (Task_Id, Job);
          begin
@@ -290,9 +303,86 @@ procedure Improve_Coverage_Candidate is
       end;
    end Process;
 
+   --  Enrollment authorizes one test-only proposal per measured run. Never
+   --  approve the portfolio plan or write to the installed Improve store.
+   function Enrolled return Boolean is
+     (Profile.Has_Member (Profile.Root, "model_runner_proposals")
+      and then Setting ("model_runner_proposals") = "tests-only-v1"
+      and then D.Exists (Setting ("home") & "/.config/quality-manager/automatic/model-runner-proposals.enabled"));
+
+   function Model_Runner_Proposal return Boolean is
+      Quality : Improve.Source.Repository;
+      Project : M.Project_Reference;
+      Selected : Improve.Source.Selection;
+      One : M.Finding_Vectors.Vector;
+      Local : DB.Store;
+   begin
+      Require (D.Current_Directory = "/tmp" and then Ada.Environment_Variables.Value ("PHASE12_SOURCE") =
+                 Setting ("root4"), "private launcher required");
+      Improve.Source.Open (Quality, State & "quality.db");
+      Project := Improve.Source.Resolve_Project (Quality, Setting ("root4"));
+      Require (Project.Id = 4 and then Project.Path = Setting ("root4")
+               and then Project.Database_Id = State & "quality.db"
+               and then Improve.Source.Durable_Identity (Quality) = Setting ("quality_id"),
+               "wrong Model Runner registration");
+      Selected := Improve.Source.Select_Assessment
+        (Quality, Project, 0, Improve.Config.Default_Maximum_Assessment_Bytes);
+      Improve.Source.Close (Quality);
+      if Selected.Baseline.Toolchain_Id /= Setting ("toolchain")
+        or else Selected.Baseline.Policy_Id /= Setting ("quality_policy")
+      then return False; end if;
+      for Finding of Improve.Findings.Normalize (Selected, Allow_Investigation => False) loop
+         if Finding.Indicator = Ada_Quality.Types.TST_03 and then not Finding.Indicator_Level
+           and then Finding.Kind = M.Remediation_Candidate and then Finding.Rule = "TST-03"
+           and then Finding.Project_Id = 4 and then Finding.Run_Id = Selected.Baseline.Run_Id
+         then
+            One.Append (Finding);
+         end if;
+      end loop;
+      if Natural (One.Length) /= 1 then return False; end if;
+      declare
+         Binding : constant Improve.Source_Bindings.Snapshot := Improve.Source_Bindings.Capture
+           (T (Project.Path), State & "improve.db", T (Selected.Baseline.Source_Id), Model_Limits);
+         Draft : constant M.Plan_Revision := Improve.Planner.Generate
+           (Selected, One, (Allow_Investigation => False, Require_Review => True, others => <>),
+            T (Binding.Working_Source), T (Binding.Native_Source), T (Binding.Native_Project),
+            T (Binding.Native_Policy));
+         Saved : DB.Save_Result;
+      begin
+         Require (Binding.Native_Project = Setting ("native4") and then Natural (Draft.Tasks.Length) = 1
+                  and then Coverage (Draft, Draft.Tasks.First_Element), "unexpected proposal scope");
+         DB.Open (Local, "/tmp/proposal.db", Writable => True);
+         Saved := DB.Save (Local, Draft);
+         DB.Close (Local);
+         declare
+            Plan : M.Plan_Revision renames Saved.Plan;
+            Spec : M.Task_Specification renames Plan.Tasks.First_Element;
+            --  Fresh private stores assign different publication IDs. Bind
+            --  the reservation to the deterministic finding, source and task
+            --  contract, independent of the private storage instance.
+            Job : constant String := Hash ("tests-only-v1:" & Setting ("quality_id") & ":" & T (Draft.Fingerprint));
+         begin
+            Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled,
+                     "proposal authorization changed");
+            if C.Argument (1) = "--scan" then
+               if D.Exists (Spool & Job) then return False; end if;
+               Improve.Publication_Authorization.Validate
+                 (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Model_Limits);
+               Ada.Text_IO.Put_Line (Job);
+            elsif C.Argument (4) = Job then
+               Process (Plan, Spec, Job, Proposal => True);
+            else
+               return False;
+            end if;
+            return True;
+         end;
+      end;
+   end Model_Runner_Proposal;
+
    procedure Scan is
       Store : DB.Store;
    begin
+      if Enrolled and then Model_Runner_Proposal then return; end if;
       DB.Open (Store, State & "improve.db", Writable => False);
       for Summary of DB.List_All (Store) loop
          if Summary.Project_Id in 1 .. 5 and then DB.Is_Approved (Store, T (Summary.Plan_Id), Summary.Revision) then
@@ -300,7 +390,7 @@ procedure Improve_Coverage_Candidate is
                Plan : constant M.Plan_Revision := DB.Load (Store, T (Summary.Plan_Id));
                N : constant String := Ada.Strings.Fixed.Trim (Summary.Project_Id'Image, Ada.Strings.Both);
             begin
-               if Plan.Revision = Summary.Revision and then Plan.Project.Database_Id = Setting ("quality_id")
+               if Plan.Revision = Summary.Revision and then Plan.Project.Database_Id = State & "quality.db"
                  and then Plan.Project.Path = Setting ("root" & N)
                  and then Plan.Native_Project_Id = Setting ("native" & N)
                  and then Plan.Baseline.Toolchain_Id = Setting ("toolchain")
