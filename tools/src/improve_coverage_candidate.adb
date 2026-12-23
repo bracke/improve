@@ -430,6 +430,15 @@ procedure Improve_Coverage_Candidate is
       if Selected.Baseline.Toolchain_Id /= Setting ("toolchain")
         or else Selected.Baseline.Policy_Id /= Setting ("quality_policy")
       then return False; end if;
+      --  An accepted test and its measured report arrive together, before
+      --  the coordinator completes the next assessment. Polls should wait
+      --  for that assessment. Execution still requires a matching binding.
+      if C.Argument (1) in "--scan" | "--pending" and then Ada.Strings.Fixed.Index
+        (Files.Read_Raw_File (T (Project.Path) & "/coverage/gcov-summary.txt"),
+         ASCII.LF & "source_fingerprint=" & T (Selected.Baseline.Source_Id) & ASCII.LF) = 0
+      then
+         return False;
+      end if;
       for Finding of Improve.Findings.Normalize (Selected, Allow_Investigation => False) loop
          if Finding.Indicator = Ada_Quality.Types.TST_03 and then not Finding.Indicator_Level
            and then Finding.Kind = M.Remediation_Candidate and then Finding.Rule = "TST-03"
