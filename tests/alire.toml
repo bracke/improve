@@ -25,6 +25,9 @@ messages = { path = "../../messages" }
 terminal_styles = { path = "../../terminal_styles" }
 project_tools = { path = "../../project_tools" }
 hostkit = { path = "../../hostkit" }
+# The framework imports core and shared sources from its parent checkout.
+model_runner = { path = "../../model_runner" }
+tarlib = { path = "../../tarlib" }
 model_runner_framework = { path = "../../model_runner/framework" }
 cryptolib = { path = "../../cryptolib" }
 i18n = { path = "../../i18n" }
