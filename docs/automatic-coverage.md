@@ -190,3 +190,14 @@ and the absolute Model Runner root. Verify both units with systemd-analyze
 --user verify and reload the user manager. The candidate timer schedules
 both services. Run tools/test_accept_model_coverage.py with python3 -IB
 inside the private launcher for negative patch and evidence tests.
+
+## When coverage cannot run
+
+`Improve.Incident_Planning` accepts a project identity, source fingerprint
+and incident digest before a successful assessment exists. With no scoped
+target it requests investigation. A scoped target and baseline digest allow
+a request to generate a correction. A matching local upstream revision and
+candidate digest allow a verification proposal. The caller must compare
+the exact parent bytes and static metrics in isolation. The proposal is
+evidence for planning only. Execution, publication and qualification still
+require their own authority.
