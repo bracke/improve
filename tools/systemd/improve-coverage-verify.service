@@ -20,6 +20,8 @@ UMask=0077
 LimitCORE=0
 TimeoutStartSec=3h
 KillMode=control-group
+# The system worker can still own Improve state during its final queue check.
+ExecCondition=/bin/sh -c 'test "$$(/usr/bin/systemctl --system show quality-manager-assessment.service -p MainPID --value)" = 0'
 # A manual scratch run may already own the launcher's exclusive lock.
 ExecCondition=/usr/bin/flock -n @RUNNER_ROOT@/tools/phase12-run /usr/bin/true
 ExecStart=/usr/bin/flock -n -E 0 -o %t/quality-manager-coordinator.lock /usr/bin/python3 -IB \
