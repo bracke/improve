@@ -100,8 +100,10 @@ package body Improve.Planner is
          Spec.Requirements := To_Unbounded_String
            ("Read coverage/gcov-summary.txt. Rank units by total minus covered lines. Choose a gap with an " &
             "observable result, inspect its source and existing tests, and add focused assertions. " &
-            "Where possible insert one group of new literal inputs beside an existing Check, Reject or Refuse " &
-            "test in tests/src/. Keep the same helper and argument types, changing only string literals. " &
+            "In tests/src/ prefer new Assert or Expect checks next to an existing predicate or conversion " &
+            "on literal inputs. Reuse its signature. For multiple steps use a local declare block with scalar " &
+            "constants and assert each result. A local Test_ procedure must be called inside the block. " &
+            "You can also add literal rows beside a matching rejection or check helper. " &
             "Stop if unit evidence is unavailable. Leave execution and measurement to verification.");
          Spec.Out_Of_Scope := To_Unbounded_String
            ("Preserve production code, existing assertions, test selection, policy, build flags and exclusions. " &

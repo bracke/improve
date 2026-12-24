@@ -175,6 +175,214 @@ def literal_rows(target, before, patch):
     return "".join(new).encode()
 
 
+# A witness is a complete assertion already in the test. Match both the
+# function and the literal argument types. No project names or file maps.
+NAME = r"[A-Za-z][A-Za-z0-9_]*"
+QUALIFIED = NAME + r"(?:\." + NAME + r")*"
+SCALAR = rf"(?:{LITERAL}|[0-9]{{1,6}}|True|False)"
+WITNESS = re.compile(
+    rf" +(?P<assert>Assert|Expect) *\( *(?:not +)?(?P<call>{QUALIFIED}) *\("
+    rf" *(?P<args>{SCALAR}(?: *, *{SCALAR})*) *\) *(?:(?:=|/=|<=|>=|<|>) *{SCALAR})? *, *{LITERAL} *\);",
+    re.I)
+# An assertion can itself run an external command. Restrict new inputs
+# to existing predicate, conversion and text operations.
+QUERY = re.compile(r"(?:Is|Has|Safe|Valid|Validate|Normalize|Normalise|Parse|Match|Matches|"
+                   r"Conforms|Against|Trim|Bounded|Pad|Fit|Starts_With|Ends_With|"
+                   r"Recognise|Recognize|Unescaped|Escaped|Syntax_Of|Text_Of|Allows)(?:_\w+)?", re.I)
+TOKEN = re.compile(rf"{LITERAL}|{QUALIFIED}|[0-9]{{1,6}}|:=|/=|<=|>=|[(),;:=<>]")
+
+
+def scalar(token):
+    if token.startswith('"'):
+        return "string"
+    if token.isdigit():
+        return "integer"
+    if token.lower() in ("true", "false"):
+        return "boolean"
+    return None
+
+
+def witnesses(old, pos):
+    # Only look immediately across an insertion boundary, never through
+    # another statement, comment, or subprogram.
+    for width in range(1, 7):
+        for start in (pos - width, pos):
+            if start < 0 or start + width > len(old):
+                continue
+            line = " ".join(s.rstrip("\n") for s in old[start:start + width])
+            if not line.isascii() or len(line) > 720:
+                continue
+            match = WITNESS.fullmatch(line)
+            if match and QUERY.fullmatch(match["call"].split(".")[-1]):
+                args = tuple(scalar(t) for t in TOKEN.findall(match["args"]) if t != ",")
+                yield match["assert"].lower(), match["call"].lower(), args
+
+
+def check_block(old, pos, lines):
+    need(1 <= len(lines) <= 64 and all(len(s) <= 120 and s.isascii() and s.isprintable()
+                                      for s in lines), "invalid test block")
+    trusted = set(witnesses(old, pos))
+    need(trusted, "missing adjacent assertion")
+    code = " ".join(s for s in lines if not s.lstrip().startswith("--"))
+    tokens = []
+    offset = 0
+    while offset < len(code):
+        if code[offset] == " ":
+            offset += 1
+            continue
+        token = TOKEN.match(code, offset)
+        need(token, "unexpected Ada token")
+        value = token[0]
+        if value.startswith('"'):
+            need(not any(c in value for c in ("..", "\\", "$", chr(96))), "unsafe string")
+            need(not value.startswith('"/'), "absolute path")
+        else:
+            value = value.lower()
+        tokens.append(value)
+        offset = token.end()
+    index = 0
+    locals_ = {}
+    computed = set()
+    observed = set()
+    reserved = {name.split(".")[0] for _, name, _ in trusted} | {"assert", "expect", "true", "false"}
+
+    def peek():
+        return tokens[index] if index < len(tokens) else ""
+
+    def take(expected=None):
+        nonlocal index
+        value = peek()
+        need(value and (expected is None or value == expected), "unexpected test syntax")
+        index += 1
+        return value
+
+    def constant():
+        name = take()
+        need(re.fullmatch(NAME, name) and name not in reserved and name not in locals_, "invalid local")
+        take(":")
+        take("constant")
+        kind = take()
+        need(kind in ("string", "boolean", "natural", "positive", "integer"), "unsupported type")
+        take(":=")
+        if scalar(peek()):
+            actual = scalar(take())
+            need(actual == kind or (actual == "integer" and kind in ("natural", "positive")), "wrong type")
+        else:
+            call()
+            computed.add(name)
+        take(";")
+        locals_[name] = kind if kind not in ("natural", "positive") else "integer"
+
+    def call(assertion=None):
+        name = take()
+        take("(")
+        args = []
+        while True:
+            arg = take()
+            kind = scalar(arg) or locals_.get(arg)
+            need(kind and arg not in computed, "unexpected argument")
+            args.append(kind)
+            if peek() != ",":
+                break
+            take(",")
+        take(")")
+        need(any((not assertion or check == assertion) and name == func and tuple(args) == types
+                 for check, func, types in trusted), "unwitnessed call")
+
+    def condition(assertion):
+        if peek() == "not":
+            take()
+        if peek() in computed:
+            observed.add(take())
+        else:
+            call(assertion)
+        if peek() in ("=", "/=", "<", ">", "<=", ">="):
+            take()
+            rhs = take()
+            need(scalar(rhs) or (rhs in locals_ and rhs not in computed), "invalid expectation")
+
+    block = peek() == "declare"
+    procedure = None
+    if block:
+        take()
+        if peek() == "procedure":
+            take()
+            procedure = take()
+            need(re.fullmatch(r"test_[a-z][a-z0-9_]*", procedure) and procedure not in reserved,
+                 "invalid test procedure")
+            reserved.add(procedure)
+            take("is")
+        while peek() != "begin":
+            constant()
+        take("begin")
+    count = 0
+    while peek() in ("assert", "expect"):
+        assertion = take()
+        need(any(check == assertion for check, _, _ in trusted), "unknown assertion")
+        take("(")
+        condition(assertion)
+        while peek() in ("and", "or"):
+            take("then" if take() == "and" else "else")
+            condition(assertion)
+        take(",")
+        message = take()
+        need(scalar(message) == "string" and len(message) > 2, "missing diagnostic")
+        take(")")
+        take(";")
+        count += 1
+    need(count and observed == computed, "missing assertion on a result")
+    if procedure:
+        take("end")
+        take(procedure)
+        take(";")
+        take("begin")
+        take(procedure)
+        take(";")
+    if block:
+        take("end")
+        take(";")
+    need(not peek(), "unexpected statement")
+
+
+def assertion_blocks(target, before, patch):
+    need(test_path(patch) == target, "different test file")
+    old = before.decode().splitlines(True)
+    new = old.copy()
+    pos = None
+    added = []
+    shift = 0
+
+    def insert():
+        nonlocal shift
+        if added:
+            check_block(old, pos, added)
+            block = [s + "\n" for s in added]
+            need("".join(block).encode() not in before, "duplicate test block")
+            new[pos+shift:pos+shift] = block
+            shift += len(block)
+            added.clear()
+
+    for line in patch.decode().splitlines()[2:]:
+        if line.startswith("+"):
+            need(pos is not None, "missing hunk")
+            added.append(line[1:])
+            continue
+        insert()
+        if line.startswith(" "):
+            need(pos is not None and pos < len(old), "invalid context")
+            pos += 1
+        else:
+            hunk = re.fullmatch(r"@@ -([1-9][0-9]*)(?:,\d+)? \+\d+(?:,\d+)? @@", line)
+            need(hunk and (pos is None or int(hunk[1]) > pos), "invalid hunk")
+            pos = int(hunk[1]) - 1
+            need(pos < len(old), "invalid offset")
+    insert()
+    need(0 < shift <= 128 and len("".join(new).encode()) <= 524288, "invalid test size")
+    expected = "".join(difflib.unified_diff(old, new, "a/" + str(target), "b/" + str(target)))
+    need(same_diff(expected, patch), "unexpected diff")
+    return "".join(new).encode()
+
+
 def measured_unit(old, reference, new, required=None):
     # Attribute a generic test to the same improving unit in both comparisons.
     units = sorted(k[5:-6] for k in old if k.startswith("file_") and k.endswith("_total"))
@@ -309,8 +517,13 @@ def verify(project, flags):
             after = reviewed_case(unit, json.loads(raw_cases), before, patch)
         else:
             try:
-                need(project != "4" or relative not in TARGETS.values(), "use the specific test grammar")
-                after = literal_rows(relative, before, patch)
+                try:
+                    after = assertion_blocks(relative, before, patch)
+                    if project == "4":
+                        unit = next((name for name, path in TARGETS.items() if relative == path), None)
+                except ValueError:
+                    need(project != "4" or relative not in TARGETS.values(), "use the specific test grammar")
+                    after = literal_rows(relative, before, patch)
             except ValueError:
                 need(project == "4", "outside literal test grammar")
                 if relative == TARGET and b"+   Tools.Read (" in patch:

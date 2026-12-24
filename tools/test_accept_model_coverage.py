@@ -53,6 +53,63 @@ class Acceptance(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(target, before, bad)
 
+    def test_multi_step_and_named_blocks(self):
+        target = Path("tests/src/case_tests.adb")
+        check = api["assertion_blocks"]
+        anchor = '   Assert (Codec.Is_Valid ("ok"), "valid");\n'
+        block = '''   declare
+      procedure Test_Edge is
+         Input : constant String := "bad";
+         Accepted : constant Boolean := Codec.Is_Valid (Input);
+      begin
+         Assert (not Accepted, "reject malformed input");
+         Assert (Codec.Is_Valid ("good") and then not Codec.Is_Valid ("bad"), "independent calls");
+      end Test_Edge;
+   begin
+      Test_Edge;
+   end;
+'''
+        old = 'begin\n' + anchor + '   null;\n' * 9 + '   Expect (Text.Trim ("x") = "x", "plain");\nend;\n'
+        second = '   Expect (Text.Trim (" y ") = "y", "spaces");\n'
+
+        def patch(text, source=old):
+            return "".join(api["difflib"].unified_diff(
+                source.splitlines(True), text.splitlines(True), "a/" + str(target), "b/" + str(target))).encode()
+
+        new = old.replace("end;\n", second + "end;\n").replace(anchor, anchor + block)
+        self.assertEqual(check(target, old.encode(), patch(new)), new.encode())
+        simple = '''   declare
+      Input : constant String := "trial";
+      Result : constant Boolean := Codec.Is_Valid (Input);
+   begin
+      Assert (Result = False, "unexpected acceptance");
+   end;
+'''
+        for b in (simple, '   Assert (not Codec.Is_Valid ("bad"),\n           "bad input");\n'):
+            text = old.replace(anchor, b + anchor)
+            self.assertEqual(check(target, old.encode(), patch(text)), text.encode())
+        for bad in (block.replace("Test_Edge;", "Different;"),
+                    block.replace("      Test_Edge;\n", ""),
+                    block.replace("not Accepted", "True"), block.replace("not Accepted", 'Codec.Is_Valid ("ok")'),
+                    block.replace("Input);", "Other);"), block.replace("Input);", "42);"),
+                    block.replace("Codec.Is_Valid", "Run"),
+                    block.replace("bad", 'x"" & Run (Secret) & ""y').replace("not Accepted", "Read_File (Path)"),
+                    block.replace("constant String", "String"),
+                    block.replace("      Test_Edge;", "      Test_Edge; return;"),
+                    block.replace("      Test_Edge;", "      Test_Edge; exception when others => null;"),
+                    block + "   pragma Suppress (All_Checks);\n",
+                    "   -- nothing tested\n", second):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check(target, old.encode(), patch(old.replace(anchor, anchor + bad)))
+        for bad in (new.replace(anchor, ""), new.replace("null;", "return;", 1)):
+            with self.assertRaises(ValueError):
+                check(target, old.encode(), patch(bad))
+        for operation in ("Run", "Ada.Directories.Delete_File", "Spawn", "Read", "Write"):
+            source = old.replace("Codec.Is_Valid", operation)
+            test = source.replace("begin\n", "begin\n" + block.replace("Codec.Is_Valid", operation))
+            with self.assertRaises(ValueError):
+                check(target, source.encode(), patch(test, source))
+
     def test_generic_gain_requires_same_unit(self):
         old = api["report"](sample)
         ref = dict(old, covered="4", file_other_covered="3", **{"file_model_runner-tools_covered": "1"})
@@ -79,8 +136,8 @@ class Acceptance(unittest.TestCase):
                 folder = root / ("1" * 64)
                 folder.mkdir()
                 relative = Path("tests/src/contract.adb")
-                old = 'begin\n   Reject ("wrong");\nend;\n'
-                new = old.replace("end;", '   Reject ("bad");\nend;')
+                old = 'begin\n   Assert (Is_Valid ("ok"), "valid");\nend;\n'
+                new = old.replace("end;", '   Assert (not Is_Valid ("bad"), "invalid");\nend;')
                 diff = "".join(api["difflib"].unified_diff(old.splitlines(True), new.splitlines(True),
                                                             "a/" + str(relative), "b/" + str(relative)))
                 (folder / "unverified.patch").write_text(diff)

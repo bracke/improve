@@ -20,6 +20,8 @@ UMask=0077
 LimitCORE=0
 TimeoutStartSec=3h
 KillMode=control-group
+# A manual scratch run may already own the launcher's exclusive lock.
+ExecCondition=/usr/bin/flock -n @RUNNER_ROOT@/tools/phase12-run /usr/bin/true
 ExecStart=/usr/bin/flock -n -E 0 -o %t/quality-manager-coordinator.lock /usr/bin/python3 -IB \
     %h/.local/lib/quality-manager/automatic/accept-@ACCEPT_ID@.py \
     ${ASSESSMENT_PROFILE} ${ASSESSMENT_DIGEST} \

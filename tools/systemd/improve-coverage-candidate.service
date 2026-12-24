@@ -20,4 +20,6 @@ TimeoutStartSec=105min
 KillMode=control-group
 # Skip a redundant poll while the previous suite still owns the coordinator.
 ExecCondition=/bin/sh -c 'test "$$(/usr/bin/systemctl --user show improve-coverage-verify.service -p MainPID --value)" = 0'
+# A manual scratch run may already own the launcher's exclusive lock.
+ExecCondition=/usr/bin/flock -n @RUNNER_ROOT@/tools/phase12-run /usr/bin/true
 ExecStart=/usr/bin/flock -n -E 0 -o %t/quality-manager-coordinator.lock %h/.local/lib/quality-manager/automatic/coverage-@BUILD_ID@ --poll ${ASSESSMENT_PROFILE} ${ASSESSMENT_DIGEST}

@@ -30,13 +30,41 @@ and after testing. Each poll runs at most one full comparison.
 
 ### Common test contract
 
-In any enrolled project the verifier can reconstruct a single insertion
-of up to 16 literal rows in an existing Ada test body under tests/src/.
-A row must match an adjacent rejection or check helper listed in
-`ROW` in tools/accept_model_coverage.py. Only string arguments may vary.
+In any enrolled project the verifier reconstructs insertions in one
+existing Ada test body under tests/src/. It accepts two forms.
+
+* A group of up to 16 literal rows can vary the string arguments of
+  an adjacent rejection or check helper listed in `ROW`.
+* Several new assertion blocks may appear at separate locations. Each
+  must sit next to a complete Assert or Expect on a supported predicate
+  or conversion. The adjacent call supplies the function name and literal
+  argument types. See `QUERY` in tools/accept_model_coverage.py for the
+  supported operations. A block can use local scalar constants, compare
+  results, negate predicates and combine checks with short-circuit logic.
+  A declare block may contain a named Test_ procedure followed by its
+  invocation. Every computed result must be checked. Each block may add
+  up to 64 lines, with at most 128 added lines in the file.
+
+For example, beside an assertion on Is_Valid ("ok"), the verifier can
+accept this additional test when the function matches that signature.
+
+```ada
+   declare
+      procedure Test_Empty is
+         Input : constant String := "";
+         Accepted : constant Boolean := Is_Valid (Input);
+      begin
+         Assert (not Accepted, "empty input should be rejected");
+      end Test_Empty;
+   begin
+      Test_Empty;
+   end;
+```
+
 The reconstructed diff must match, allowing for the final newline consumed
-by command capture. New calls, nonliteral expressions, deletions, new
-files and changes outside that body remain in the review queue.
+by command capture. Unrecognized calls, changes to existing assertions,
+exception handlers, new files and registration edits stay in review.
+The measured coverage requirement applies to both forms.
 
 The verifier uses the pinned collector for that project. It checks the
 staged source fingerprint before injecting the test, then measures the
