@@ -1,5 +1,5 @@
 [Unit]
-Description=Verify Model Runner tests and apply measured improvements
+Description=Verify enrolled coverage tests and apply measured improvements
 After=improve-coverage-candidate.service
 Before=quality-manager-automatic.service
 Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
@@ -10,8 +10,6 @@ ConditionPathExists=%h/.config/quality-manager/isolated-assessment.enabled
 ConditionPathExists=%h/.config/quality-manager/automatic/enabled
 ConditionPathExists=%h/.config/quality-manager/automatic/integration-enabled
 ConditionPathExists=%h/.config/quality-manager/automatic/coverage-enabled
-ConditionPathExists=%h/.config/quality-manager/automatic/model-runner-proposals.enabled
-ConditionPathExists=%h/.config/quality-manager/automatic/model-runner-tests.enabled
 ConditionPathExistsGlob=%h/.local/share/quality-manager/coverage-candidates/*/unverified.patch
 
 [Service]

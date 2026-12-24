@@ -10,6 +10,43 @@ again before exporting the patch. For all five projects, remediation
 tasks use the supplied coverage/gcov-summary.txt to rank gaps by uncovered
 lines. Execution and measurement belong to the verification step.
 
+## Enrolling a project
+
+Private test proposals and automatic verification are available for the five
+projects registered in the pinned profile. In the automatic configuration
+directory, create `coverage-project-N.enabled` for each additional project
+the operator enrolls. IDs 1, 2, 3 and 5 correspond to Ada Quality, Ada Quality
+Summary, Improve and Quality Manager. Project 4 keeps its separate switches
+described below. Remove an enrollment file to stop new private work and
+prevent installation. Approved plans still support proposal-only review.
+
+The worker checks the registered database, project root, native project,
+toolchain, evidence and policy. A private draft requires exactly one current
+measured TST-03 remediation finding. The draft stays in the disposable
+workspace. For an approved task, the worker requires the latest approved
+revision and revalidates its publication authority. The verifier obtains
+the job and assessed source through `--pending PROFILE SHA256 N` before
+and after testing. Each poll runs at most one full comparison.
+
+### Common test contract
+
+In any enrolled project the verifier can reconstruct a single insertion
+of up to 16 literal rows in an existing Ada test body under tests/src/.
+A row must match an adjacent rejection or check helper listed in
+`ROW` in tools/accept_model_coverage.py. Only string arguments may vary.
+The reconstructed diff must match, allowing for the final newline consumed
+by command capture. New calls, nonliteral expressions, deletions, new
+files and changes outside that body remain in the review queue.
+
+The verifier uses the pinned collector for that project. It checks the
+staged source fingerprint before injecting the test, then measures the
+unchanged and candidate trees separately. The candidate must beat both
+the published report and the fresh reference in total covered lines and
+in at least one common production unit. An explicitly targeted case must
+improve its named unit. Each decision records the project, test path,
+measured unit, source identities and report digests. The service installs
+only the tested bytes and report for the enrolled project.
+
 ## Model Runner test proposals
 
 A separate opt-in permits private test proposals for project 4. In a pinned
@@ -80,13 +117,13 @@ Treat it as untrusted input. Independent verification must run the full suite
 and measure coverage for that candidate before accepting it. The timer never
 marks a task verified, applies a patch, approves a plan or activates a release.
 
-## Independent acceptance of Model Runner tests
+## Additional Model Runner checks
 
-The candidate service also queues `improve-coverage-verify.service`. This
-separate worker requires the proposal opt-in, `integration-enabled` and
+The candidate service also queues `improve-coverage-verify.service`. For Model Runner the
+worker requires the proposal opt-in, `integration-enabled` and
 `model-runner-tests.enabled`. Remove the last marker to return to proposals
 only. The verifier takes the same coordinator lock as automatic assessments.
-It uses the producer's read-only `--pending PROFILE SHA256 ""` lookup in
+It uses the producer's read-only `--pending PROFILE SHA256 4` lookup in
 a fresh private launcher before and after the tests. The lookup returns
 the deterministic reservation and assessed source identity only for the
 current registered Model Runner finding. Reviewed cases also identify the

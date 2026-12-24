@@ -6,6 +6,7 @@ with Ada.Exceptions;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
+with Ada_Quality.Checks;
 with Ada_Quality.Types;
 with GNAT.SHA256;
 with Hostkit.Fs;
@@ -482,7 +483,7 @@ procedure Improve_Coverage_Candidate is
       begin
          Require (Natural (Published.Tasks.Length) = 1 and then Published.Tasks.First_Element.Improve_Id = Spec.Id,
                   "wrong publication");
-         Accept_Task (Task_Id, (if Proposal then "operator enrolled private Model Runner test proposal"
+         Accept_Task (Task_Id, (if Proposal then "operator enrolled private test proposal"
                                 else "exact Improve revision approved"));
          declare
             Workspace : constant String := Execute (Task_Id, Job);
@@ -495,12 +496,16 @@ procedure Improve_Coverage_Candidate is
 
    --  Enrollment authorizes one test-only proposal per measured run. Never
    --  approve the portfolio plan or write to the installed Improve store.
-   function Enrolled return Boolean is
-     (Profile.Has_Member (Profile.Root, "model_runner_proposals")
+   function Enrolled (N : String) return Boolean is
+     (if N = "4" then Profile.Has_Member (Profile.Root, "model_runner_proposals")
       and then Setting ("model_runner_proposals") = "tests-only-v1"
-      and then D.Exists (Setting ("home") & "/.config/quality-manager/automatic/model-runner-proposals.enabled"));
+      and then D.Exists (Setting ("home") & "/.config/quality-manager/automatic/model-runner-proposals.enabled")
+      else N in "1" | "2" | "3" | "5"
+        and then D.Exists (Setting ("home") & "/.config/quality-manager/automatic/coverage-project-" & N & ".enabled"));
 
-   function Model_Runner_Proposal return Boolean is
+   function Private_Proposal (N : String) return Boolean is
+      Limits : constant Improve.Config.Evidence_Limits :=
+        (if N = "4" then Model_Limits else Improve.Config.Default_Evidence_Limits);
       Quality : Improve.Source.Repository;
       Project : M.Project_Reference;
       Selected : Improve.Source.Selection;
@@ -510,11 +515,11 @@ procedure Improve_Coverage_Candidate is
       Require (D.Current_Directory = "/tmp" and then Ada.Environment_Variables.Value ("PHASE12_SOURCE") =
                  Setting ("root4"), "private launcher required");
       Improve.Source.Open (Quality, State & "quality.db");
-      Project := Improve.Source.Resolve_Project (Quality, Setting ("root4"));
-      Require (Project.Id = 4 and then Project.Path = Setting ("root4")
+      Project := Improve.Source.Resolve_Project (Quality, Setting ("root" & N));
+      Require (Project.Id = Positive'Value (N) and then Project.Path = Setting ("root" & N)
                and then Project.Database_Id = State & "quality.db"
                and then Improve.Source.Durable_Identity (Quality) = Setting ("quality_id"),
-               "wrong Model Runner registration");
+               "wrong coverage project registration");
       Selected := Improve.Source.Select_Assessment
         (Quality, Project, 0, Improve.Config.Default_Maximum_Assessment_Bytes);
       Improve.Source.Close (Quality);
@@ -524,16 +529,18 @@ procedure Improve_Coverage_Candidate is
       --  An accepted test and its measured report arrive together, before
       --  the coordinator completes the next assessment. Polls should wait
       --  for that assessment. Execution still requires a matching binding.
-      if C.Argument (1) in "--scan" | "--pending" and then Ada.Strings.Fixed.Index
-        (Files.Read_Raw_File (T (Project.Path) & "/coverage/gcov-summary.txt"),
-         ASCII.LF & "source_fingerprint=" & T (Selected.Baseline.Source_Id) & ASCII.LF) = 0
+      if not Files.File_Exists (T (Project.Path) & "/coverage/gcov-summary.txt")
+        or else Ada.Strings.Fixed.Index
+          (Files.Read_Raw_File (T (Project.Path) & "/coverage/gcov-summary.txt"),
+           ASCII.LF & "source_fingerprint=" & T (Selected.Baseline.Source_Id) & ASCII.LF) = 0
+        or else Ada_Quality.Checks.Source_Fingerprint (T (Project.Path)) /= T (Selected.Baseline.Source_Id)
       then
          return False;
       end if;
       for Finding of Improve.Findings.Normalize (Selected, Allow_Investigation => False) loop
          if Finding.Indicator = Ada_Quality.Types.TST_03 and then not Finding.Indicator_Level
            and then Finding.Kind = M.Remediation_Candidate and then Finding.Rule = "TST-03"
-           and then Finding.Project_Id = 4 and then Finding.Run_Id = Selected.Baseline.Run_Id
+           and then Finding.Project_Id = Project.Id and then Finding.Run_Id = Selected.Baseline.Run_Id
          then
             One.Append (Finding);
          end if;
@@ -541,16 +548,16 @@ procedure Improve_Coverage_Candidate is
       if Natural (One.Length) /= 1 then return False; end if;
       declare
          Binding : constant Improve.Source_Bindings.Snapshot := Improve.Source_Bindings.Capture
-           (T (Project.Path), State & "improve.db", T (Selected.Baseline.Source_Id), Model_Limits);
+           (T (Project.Path), State & "improve.db", T (Selected.Baseline.Source_Id), Limits);
          Draft : constant M.Plan_Revision := Improve.Planner.Generate
            (Selected, One, (Allow_Investigation => False, Require_Review => True, others => <>),
             T (Binding.Working_Source), T (Binding.Native_Source), T (Binding.Native_Project),
             T (Binding.Native_Policy));
          Saved : DB.Save_Result;
       begin
-         Require (Binding.Native_Project = Setting ("native4") and then Natural (Draft.Tasks.Length) = 1
+         Require (Binding.Native_Project = Setting ("native" & N) and then Natural (Draft.Tasks.Length) = 1
                   and then Coverage (Draft, Draft.Tasks.First_Element), "unexpected proposal scope");
-         DB.Open (Local, "/tmp/proposal.db", Writable => True);
+         DB.Open (Local, "/tmp/proposal-" & N & ".db", Writable => True);
          Saved := DB.Save (Local, Draft);
          DB.Close (Local);
          declare
@@ -562,26 +569,28 @@ procedure Improve_Coverage_Candidate is
             First : constant String := Hash ("tests-only-v1:" & Setting ("quality_id") & ":" & T (Draft.Fingerprint));
             Retry : constant String := Hash ("tools-read-v1:" & First);
             Use_Retry : constant Boolean :=
-              D.Exists (Spool & First) and then not D.Exists (Spool & First & "/unverified.patch")
+              N = "4" and then D.Exists (Spool & First) and then not D.Exists (Spool & First & "/unverified.patch")
               and then not D.Exists (Spool & First & "/unverified.patch.tmp")
               and then (C.Argument (1) in "--scan" | "--pending" or else C.Argument (4) = Retry);
             Unit_Name : constant String :=
-              (if Profile.Has_Member (Profile.Root, "coverage_cases_sha")
+              (if N = "4" and then Profile.Has_Member (Profile.Root, "coverage_cases_sha")
                then Choose_Case (First, T (Project.Path)) else "");
             Job : constant String :=
               (if Unit_Name /= "" then Hash ("case:" & Setting ("coverage_cases_sha") & ":" & Unit_Name & ":" & First)
                elsif Use_Retry then Retry else First);
          begin
-            Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled,
+            Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled (N),
                      "proposal authorization changed");
             if C.Argument (1) in "--scan" | "--pending" then
                if C.Argument (1) = "--pending" then
-                  if not D.Exists (Spool & Job & "/unverified.patch") then return False; end if;
+                  if not D.Exists (Spool & Job & "/unverified.patch")
+                    or else D.Exists (Spool & Job & "/verification.json")
+                  then return False; end if;
                elsif D.Exists (Spool & Job) then
                   return False;
                end if;
                Improve.Publication_Authorization.Validate
-                 (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Model_Limits);
+                 (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Limits);
                if C.Argument (1) = "--pending" then
                   Ada.Text_IO.Put_Line (Job & " " & T (Plan.Baseline.Source_Id)
                                         & (if Unit_Name = "" then "" else " " & Unit_Name));
@@ -596,12 +605,16 @@ procedure Improve_Coverage_Candidate is
             return True;
          end;
       end;
-   end Model_Runner_Proposal;
+   end Private_Proposal;
 
    procedure Scan is
       Store : DB.Store;
    begin
-      if Enrolled and then Model_Runner_Proposal then return; end if;
+      for N of F.Name_Lists.Vector'(["4", "1", "2", "3", "5"]) loop
+         if (C.Argument (1) /= "--pending" or else C.Argument (4) = N)
+           and then Enrolled (N) and then Private_Proposal (N)
+         then return; end if;
+      end loop;
       DB.Open (Store, State & "improve.db", Writable => False);
       for Summary of DB.List_All (Store) loop
          if Summary.Project_Id in 1 .. 5 and then DB.Is_Approved (Store, T (Summary.Plan_Id), Summary.Revision) then
@@ -625,6 +638,17 @@ procedure Improve_Coverage_Candidate is
                               Ada.Text_IO.Put_Line (Job);
                               DB.Close (Store);
                               return;
+                           elsif C.Argument (1) = "--pending" and then C.Argument (4) = N and then Enrolled (N)
+                             and then D.Exists (Spool & Job & "/unverified.patch")
+                             and then not D.Exists (Spool & Job & "/verification.json")
+                           then
+                              DB.Close (Store);
+                              Improve.Publication_Authorization.Validate
+                                (Plan, State & "improve.db", State & "quality.db",
+                                 Evidence_Limits =>
+                                   (if N = "4" then Model_Limits else Improve.Config.Default_Evidence_Limits));
+                              Ada.Text_IO.Put_Line (Job & " " & T (Plan.Baseline.Source_Id));
+                              return;
                            elsif C.Argument (1) = "--run" and then C.Argument (4) = Job then
                               DB.Close (Store);
                               Process (Plan, Spec, Job);
@@ -638,7 +662,7 @@ procedure Improve_Coverage_Candidate is
          end if;
       end loop;
       DB.Close (Store);
-      Require (C.Argument (1) = "--scan", "no eligible approved task");
+      Require (C.Argument (1) in "--scan" | "--pending", "no eligible approved task");
    end Scan;
 
    procedure Poll is
@@ -664,6 +688,10 @@ procedure Improve_Coverage_Candidate is
    end Poll;
 
 begin
+   if C.Argument_Count = 2 and then C.Argument (1) = "--identity" then
+      Ada.Text_IO.Put_Line (Ada_Quality.Checks.Source_Fingerprint (C.Argument (2)));
+      return;
+   end if;
    if C.Argument_Count = 1 and then C.Argument (1) = "--self-test" then
       Require (Allowed ("tests/src/example.adb") and then Allowed ("tests/src/test_case.ads")
                and then not Allowed ("tests/src/../src/a.adb") and then not Allowed ("src/example.adb")
@@ -693,7 +721,13 @@ begin
       Require (D.Current_Directory = Setting ("root4"), "poll from model_runner root");
       Poll;
    elsif C.Argument (1) = "--pending" then
-      if Enrolled and then Model_Runner_Proposal then return; end if;
+      Require (C.Argument_Count = 4, "expected project selector");
+      if C.Argument (4) = "" then
+         if Enrolled ("4") and then Private_Proposal ("4") then return; end if;
+      else
+         Require (C.Argument (4) in "1" | "2" | "3" | "4" | "5", "invalid coverage project");
+         Scan;
+      end if;
    elsif C.Argument (1) = "--case-test" then
       Prepare (Setting ("root4"));
       declare

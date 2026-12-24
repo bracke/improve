@@ -28,6 +28,108 @@ def diff(text):
 
 
 class Acceptance(unittest.TestCase):
+    def test_literal_insertions(self):
+        target = Path("tests/src/example_cases.adb")
+        verify = api["literal_rows"]
+        for helper in ("Reject", "Rejects", "Refuse", "Check", "Expect_Rejected"):
+            first = f'   {helper} ("before", "message");\n'
+            before = ("procedure Example is\nbegin\n" + first + "end;\n").encode()
+
+            def make_patch(row):
+                new = before.replace(first.encode(), (first + row).encode())
+                return "".join(api["difflib"].unified_diff(
+                    before.decode().splitlines(True), new.decode().splitlines(True),
+                    "a/" + str(target), "b/" + str(target))).encode()
+
+            add = first.replace("before", 'an ""input""')
+            good = make_patch(add)
+            self.assertIn(add.encode(), verify(target, before, good))
+            for bad in (good * 2, good.replace(b"tests/src/", b"src/"), good.replace(b"tests/", b"../"),
+                        make_patch(first), make_patch(add * 2), make_patch(add.replace(helper, "Write")),
+                        make_patch(add.replace(helper, "Must_Reject")), make_patch(add + "   null;\n"),
+                        make_patch(add.replace("message", "../../path")),
+                        make_patch(add.replace('"message"', "Read_File (Name)")),
+                        good.replace(b" begin\n", b"-begin\n")):
+                with self.assertRaises(ValueError):
+                    verify(target, before, bad)
+
+    def test_generic_gain_requires_same_unit(self):
+        old = api["report"](sample)
+        ref = dict(old, covered="4", file_other_covered="3", **{"file_model_runner-tools_covered": "1"})
+        candidate = dict(old, source_fingerprint="c" * 16, covered="5", file_other_covered="3")
+        compare = api["measured_unit"]
+        self.assertFalse(compare(old, ref, candidate)[1])
+        candidate.update(covered="6", file_other_covered="4")
+        self.assertEqual(compare(old, ref, candidate), ("other", True))
+        self.assertFalse(compare(old, ref, candidate, "model_runner-tools")[1])
+        with self.assertRaises(ValueError):
+            compare(old, ref, dict(candidate, file_other_total="7"))
+
+    def test_registered_project_isolation(self):
+        import contextlib
+        import io
+        import tempfile
+        from unittest.mock import patch
+
+        verify = api["verify"]
+        for project in "12345":
+            with self.subTest(project=project), tempfile.TemporaryDirectory() as work:
+                root = Path(work).resolve()
+                flags = ("enrolled",)
+                folder = root / ("1" * 64)
+                folder.mkdir()
+                relative = Path("tests/src/contract.adb")
+                old = 'begin\n   Reject ("wrong");\nend;\n'
+                new = old.replace("end;", '   Reject ("bad");\nend;')
+                diff = "".join(api["difflib"].unified_diff(old.splitlines(True), new.splitlines(True),
+                                                            "a/" + str(relative), "b/" + str(relative)))
+                (folder / "unverified.patch").write_text(diff)
+                settings = {f"root{n}": str(root / str(n)) for n in range(1, 6)}
+                settings.update(toolchain="b"*16, home=work, path="/usr/bin", quality=str(root / "quality"))
+                for n in range(1, 6):
+                    base = root / str(n)
+                    (base / relative).parent.mkdir(parents=True)
+                    (base / relative).write_text(old)
+                    (base / "coverage").mkdir()
+                    (base / api["REPORT"]).write_bytes(sample)
+                for flag in (root / "isolated-assessment.enabled", root / "config/enrolled"):
+                    flag.parent.mkdir(exist_ok=True)
+                    flag.touch()
+                digest = api["sha"](b"")
+                for key in ("launcher_sha", "coverage_refresh_sha", "coverage_project_sha",
+                            "coverage_report_sha", "quality_sha"):
+                    settings[key] = digest
+                for name in ("runner", "stage", "quality", api["LAUNCH"], "tools/phase12-coverage-refresh",
+                             "tools/automatic_integration/coverage_report.gpr",
+                             "tools/automatic_integration/qm_coverage_report.adb"):
+                    path = root / "4" / name if name.startswith("tools/") else root / name
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    path.touch()
+                profile = root / "profile"
+                profile.write_text(api["json"].dumps(settings))
+                args = ["verify", profile, api["sha"](profile.read_bytes()), root/"runner", digest, root/"stage", digest]
+
+                def output(cmd, **kwargs):
+                    if "--pending" in cmd:
+                        self.assertEqual(cmd[-1], project)
+                        return (folder.name + " " + "a"*16).encode()
+                    self.assertEqual(cmd[-3], project)
+                    self.assertEqual("PHASE12_RENDER_DEVICE" in kwargs["env"], project == "4")
+                    data = sample
+                    if cmd[-4] == "candidate":
+                        data = sample.replace(b"a"*16, b"c"*16).replace(b"covered=3", b"covered=4")
+                        data = data.replace(b"covered=1", b"covered=2")
+                    return api["sha"](kwargs["input"]).encode() + b"\n" + data
+
+                with contextlib.chdir(root / "4"), contextlib.redirect_stdout(io.StringIO()), \
+                     patch.dict(verify.__globals__, CONFIG=root/"config", SPOOL=root), \
+                     patch.object(api["sys"], "argv", args), patch.object(api["subprocess"], "check_output", output):
+                    self.assertTrue(verify(project, flags))
+                for n in "12345":
+                    self.assertEqual((root/n/relative).read_text(), new if n == project else old)
+                receipt = api["json"].loads((folder/"verification.json").read_bytes())
+                self.assertEqual((receipt["project"], receipt["target"], receipt["accepted"]), (project, "other", True))
+
     def test_scoped(self):
         self.assertIn(block.encode(), api["proposal"](before, diff(block)))
 

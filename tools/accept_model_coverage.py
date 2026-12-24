@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Independent, opt-in installation of measured Model Runner tests."""
+"""Independent, opt-in installation of measured coverage tests for registered projects."""
 import difflib
 import hashlib
 import json
@@ -131,6 +131,66 @@ def literal_case(unit, catalog, before, patch):
     return reviewed_case(unit, {**catalog, unit + "_insert": "\n".join(lines)}, before, patch)
 
 
+# Admit literal rows beside an existing test of the same shape. Never
+# infer permission to introduce a new call or executable expression.
+TEST_FILE = re.compile(r"tests/src/[a-z][a-z0-9_-]*\.adb")
+ROW = re.compile(r" +(?:Rejects?|Refuses?|Refused|Rejected|Must_Reject|Must_Refuse|"
+                 r"Expect_Rejected|Expect_Refusal|Expect_Error|Reject_Response|Check)"
+                 r" \(" + LITERAL + r"(?:, (?:" + LITERAL + r"|[0-9]{1,6})){0,4}\);")
+
+
+def test_path(patch):
+    header = patch.split(b"\n", 1)[0].decode("ascii")
+    need(header.startswith("--- a/") and TEST_FILE.fullmatch(header[6:]), "invalid test path")
+    return Path(header[6:])
+
+
+def literal_rows(target, before, patch):
+    need(test_path(patch) == target, "different test file")
+    lines = patch.decode().splitlines()
+    need(len(lines) > 3, "missing hunk")
+    hunk = re.fullmatch(r"@@ -([1-9][0-9]*)(?:,\d+)? \+\d+(?:,\d+)? @@", lines[2])
+    need(hunk, "invalid hunk")
+    old = before.decode().splitlines(True)
+    pos = int(hunk[1]) - 1
+    additions = []
+    for line in lines[3:]:
+        if line.startswith("+"):
+            additions.append(line[1:])
+        elif not additions:
+            pos += 1
+    need(0 <= pos <= len(old) and 1 <= len(additions) <= 16 and len(set(additions)) == len(additions),
+         "invalid insertion")
+    adjacent = [s.rstrip("\n") for s in old[max(0, pos - 1):pos + 1]]
+    for line in additions:
+        need(len(line) <= 120 and line.isascii() and line.isprintable() and ROW.fullmatch(line)
+             and line + "\n" not in old, "invalid literal test")
+        need(not any(c in line for c in ("/", "\\", "..", chr(96), "$", "; ")), "unsafe literal")
+        shape = re.sub(LITERAL, '""', line)
+        need(any(ROW.fullmatch(s) and re.sub(LITERAL, '""', s) == shape for s in adjacent),
+             "no matching adjacent test")
+    new = old[:pos] + [s + "\n" for s in additions] + old[pos:]
+    expected = "".join(difflib.unified_diff(old, new, "a/" + str(target), "b/" + str(target)))
+    need(same_diff(expected, patch), "unexpected diff")
+    return "".join(new).encode()
+
+
+def measured_unit(old, reference, new, required=None):
+    # Attribute a generic test to the same improving unit in both comparisons.
+    units = sorted(k[5:-6] for k in old if k.startswith("file_") and k.endswith("_total"))
+    need(units and (required is None or required in units), "missing production unit")
+    choices = [required] if required else units
+    for baseline in (old, reference):
+        gained(baseline, new, choices[0])  # validates the entire inventory
+
+    def gain(unit):
+        key = "file_" + unit + "_covered"
+        return int(new[key]) - max(int(reference[key]), int(old[key]))
+
+    unit = max(choices, key=gain)
+    return unit, gain(unit) > 0 and int(new["covered"]) > max(int(old["covered"]), int(reference["covered"]))
+
+
 def report(data):
     rows = [s.split("=", 1) for s in data.decode("ascii").splitlines() if s]
     info = dict(rows)
@@ -181,14 +241,15 @@ def publish(path, data, mode=0o600):
             temp.unlink(missing_ok=True)
 
 
-def run():
+def verify(project, flags):
     _, profile, pin, runner, runner_sha, stage, stage_sha = sys.argv
     profile, runner, stage = map(Path, (profile, runner, stage))
     raw = read(profile)
     need(sha(raw) == pin, "unexpected profile")
     settings = json.loads(raw)
-    root = Path.cwd()
-    need(root == Path(settings["root4"]) and settings["model_runner_proposals"] == "tests-only-v1",
+    root = Path(settings["root" + project])
+    report_path = root / REPORT
+    need(Path.cwd() == Path(settings["root4"]) and root.is_absolute() and root.resolve() == root,
          "wrong enrollment")
     pins = {profile: pin, runner: runner_sha, stage: stage_sha,
             Path(LAUNCH): settings["launcher_sha"],
@@ -197,25 +258,26 @@ def run():
             Path("tools/automatic_integration/qm_coverage_report.adb"): settings["coverage_report_sha"]}
 
     catalog_path = Path(settings["root3"]) / "tools/model_coverage_cases.json"
-    if "coverage_cases_sha" in settings:
+    if project == "5":
+        pins[Path(settings["quality"])] = settings["quality_sha"]
+    if project == "4" and "coverage_cases_sha" in settings:
         pins[catalog_path] = settings["coverage_cases_sha"]
 
     def current():
         read(CONFIG.parent / "isolated-assessment.enabled")
-        for flag in FLAGS:
+        for flag in flags:
             read(CONFIG / flag)
         for path, digest in pins.items():
             need(sha(read(path, 256 << 20)) == digest, f"changed {path}")
-        return subprocess.check_output([LAUNCH, runner, "--pending", profile, pin, ""]).decode().strip()
+        return subprocess.check_output([LAUNCH, runner, "--pending", profile, pin, project]).decode().strip()
 
     pending = current()
     if not pending:
-        print("No current Model Runner proposal")
+        print("No pending coverage work for project", project)
         return
     job, source, *extra = pending.split()
     need(not extra or (len(extra) == 1 and extra[0] in TARGETS and catalog_path in pins), "invalid case")
-    unit = extra[0] if extra else "tools"
-    target = TARGETS[unit] if extra else TARGET
+    unit = extra[0] if extra else None
     need(re.fullmatch("[0-9a-f]{64}", job), "invalid reservation")
     folder = SPOOL / job
     receipt = folder / "verification.json"
@@ -223,27 +285,43 @@ def run():
         return
     path = folder / "unverified.patch"
     patch = read(path)
-    literal = False
-    if not extra and catalog_path in pins:
-        for family, candidate_target in TARGETS.items():
-            if patch.startswith(("--- a/" + str(candidate_target) + "\n").encode()) and (
-                    family != "conversation" or b"+   Assert (Cv.Unescaped (" in patch):
-                unit, target, literal = family, candidate_target, True
-                break
-    before, baseline = read(target, 524288), read(REPORT)
+    try:
+        relative = test_path(patch)
+    except ValueError as exc:
+        print("Retained for review:", exc)
+        return
+    target = root / relative
+    if not target.is_file():
+        print("Only existing test bodies are eligible", relative)
+        return
+    before, baseline = read(target, 524288), read(report_path)
     old = report(baseline)
-    need("file_model_runner-tools_total" in old and not any(k.startswith("excluded_") for k in old),
-         "unexpected Model Runner inventory")
+    if project == "4":
+        need("file_model_runner-tools_total" in old and not any(k.startswith("excluded_") for k in old),
+             "unexpected Model Runner inventory")
     need(old["source_fingerprint"] == source, "report and assessment disagree")
     need(old["toolchain_fingerprint"] == settings["toolchain"], "wrong toolchain")
     try:
-        if extra or literal:
+        if extra:
+            need(relative == TARGETS[unit], "wrong case target")
             raw_cases = read(catalog_path)
             need(sha(raw_cases) == pins[catalog_path], "changed test definitions")
-            check = literal_case if literal else reviewed_case
-            after = check(unit, json.loads(raw_cases), before, patch)
+            after = reviewed_case(unit, json.loads(raw_cases), before, patch)
         else:
-            after = proposal(before, patch)
+            try:
+                need(project != "4" or relative not in TARGETS.values(), "use the specific test grammar")
+                after = literal_rows(relative, before, patch)
+            except ValueError:
+                need(project == "4", "outside literal test grammar")
+                if relative == TARGET and b"+   Tools.Read (" in patch:
+                    after = proposal(before, patch)
+                    unit = "tools"
+                else:
+                    unit = next((name for name, path in TARGETS.items() if relative == path), None)
+                    need(unit and catalog_path in pins, "unsupported test helper")
+                    raw_cases = read(catalog_path)
+                    need(sha(raw_cases) == pins[catalog_path], "changed test definitions")
+                    after = literal_case(unit, json.loads(raw_cases), before, patch)
     except ValueError as exc:
         print("Outside automatic test scope, retained for review:", exc)
         return
@@ -251,9 +329,9 @@ def run():
     def measure(content, mode):
         output = subprocess.check_output(
             [LAUNCH, "/bin/bash", stage, source, settings["toolchain"],
-             settings["coverage_refresh_sha"], target, mode], input=content,
+             settings["coverage_refresh_sha"], relative, mode, project, runner, settings["quality"]], input=content,
             env={"HOME": settings["home"], "PATH": settings["path"], "LANG": "C.UTF-8",
-                 "PHASE12_RENDER_DEVICE": "/dev/dri/renderD128"})
+                 **({"PHASE12_RENDER_DEVICE": "/dev/dri/renderD128"} if project == "4" else {})})
         digest, data = output.split(b"\n", 1)
         need(digest.decode() == sha(content) and len(data) <= 262144, "unexpected tested content")
         return report(data), data
@@ -262,18 +340,19 @@ def run():
     reference, reference_data = measure(before, "reference")
     need(reference["source_fingerprint"] == source, "reference source changed")
     new, data = measure(after, "candidate")
-    accept = improved(reference, new, unit) and improved(old, new, unit)
-    need(current() == pending and read(path) == patch and read(REPORT) == baseline and read(target, 524288) == before,
+    unit, accept = measured_unit(old, reference, new, "model_runner-" + unit if unit else None)
+    need(current() == pending and read(path) == patch and read(report_path) == baseline and read(target, 524288) == before,
          "proposal or inputs changed during verification")
     result = dict(job=job, patch=sha(patch), source=old["source_fingerprint"],
                   candidate=new["source_fingerprint"], tested=sha(after), report=sha(data),
-                  target=unit, reference_report=sha(reference_data), previous=int(old["covered"]),
+                  project=project, test=str(relative), target=unit, reference_report=sha(reference_data), previous=int(old["covered"]),
                   before=int(reference["covered"]), after=int(new["covered"]), total=int(new["total"]),
-                  unit_before=int(reference["file_model_runner-" + unit + "_covered"]),
-                  unit_after=int(new["file_model_runner-" + unit + "_covered"]),
-                  suite="sandbox+interactive+snapshots+device+confinement", accepted=accept)
+                  unit_before=int(reference["file_" + unit + "_covered"]),
+                  unit_after=int(new["file_" + unit + "_covered"]),
+                  suite=("sandbox+interactive+snapshots+device+confinement" if project == "4"
+                         else "project coverage suite"), accepted=accept)
     if accept:
-        prior = REPORT.parent / ("prior-" + sha(baseline)[:12] + ".txt")
+        prior = report_path.parent / ("prior-" + sha(baseline)[:12] + ".txt")
         if prior.exists():
             need(read(prior) == baseline, "prior report collision")
         else:
@@ -282,9 +361,27 @@ def run():
         publish(target, after, target.stat().st_mode & 0o777)
         # Quality Manager detects a stale report and refreshes it even if
         # interrupted between the two atomic replacements.
-        publish(REPORT, data)
+        publish(report_path, data)
     publish(receipt, (json.dumps(result, sort_keys=True) + "\n").encode())
     print(json.dumps(result))
+    return True
+
+
+def run():
+    # Keep one full comparison per coordinator turn. Each project has
+    # its own enrollment and can be disabled independently.
+    failures = []
+    for project in ("1", "2", "3", "5", "4"):
+        flags = FLAGS if project == "4" else (*FLAGS[:3], "coverage-project-" + project + ".enabled")
+        if not all((CONFIG / flag).is_file() for flag in flags):
+            continue
+        try:
+            if verify(project, flags):
+                break
+        except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as exc:
+            print("Verification deferred for project", project, exc, file=sys.stderr)
+            failures.append(project)
+    need(not failures, "verification deferred for " + ", ".join(failures))
 
 
 if __name__ == "__main__":
