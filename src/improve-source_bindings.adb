@@ -16,7 +16,7 @@ package body Improve.Source_Bindings is
       Source, Project, Policy : Text;
    end record;
 
-   function Read_Native (Root : String) return Native_Snapshot is
+   function Read_Native (Root, Expected_Native, Workspace : String) return Native_Snapshot is
       Store : Stores.Store;
       Status : Model_Runner.Errors.Error_Info;
       Configuration : Model_Runner.Framework.Records.Item;
@@ -37,8 +37,11 @@ package body Improve.Source_Bindings is
       end if;
       declare
          Graph : constant Repository.Graph := Repository.Now (Store);
+         Current : constant String := Repository.Graph_Fingerprint (Graph);
+         Historical : constant Boolean := Expected_Native /= "" and then Expected_Native /= Current;
          Result : constant Native_Snapshot :=
-           (To_Unbounded_String (Repository.Graph_Fingerprint (Graph)),
+           (To_Unbounded_String
+              (if Historical then Repository.Legacy_Revision (Store, Workspace, Registered => True) else Current),
             To_Unbounded_String (Stores.Project_Id (Store)),
             To_Unbounded_String (Model_Runner.Framework.Records.Fingerprint_Of (Configuration)));
       begin
@@ -46,13 +49,17 @@ package body Improve.Source_Bindings is
             raise Data_Error with "native source binding requires a complete readable repository";
          end if;
          Stores.Close (Store);
+         if Historical and then Result.Source /= Expected_Native then
+            raise Data_Error with "native admission revision differs from the active workspace";
+         end if;
          return Result;
       end;
    end Read_Native;
 
    function Capture
      (Root, State_Path, Expected_Quality_Source : String;
-      Limits : Improve.Config.Evidence_Limits := Improve.Config.Default_Evidence_Limits) return Snapshot is
+      Limits : Improve.Config.Evidence_Limits := Improve.Config.Default_Evidence_Limits;
+      Expected_Native, Workspace : String := "") return Snapshot is
       Result : Snapshot;
       Native : Native_Snapshot;
       Canonical_Root : constant String := Ada.Directories.Full_Name (Root);
@@ -75,10 +82,10 @@ package body Improve.Source_Bindings is
       elsif not Ada.Directories.Exists (Root & "/.model_runner") then
          raise Dependency_Error with "coordinated source binding requires an initialized native project";
       end if;
-      Native := Read_Native (Root);
+      Native := Read_Native (Root, Expected_Native, Workspace);
       if Working /= To_String (Result.Working_Source) or else
         Ada_Quality.Checks.Source_Fingerprint (Root) /= Expected_Quality_Source or else
-        Read_Native (Root) /= Native
+        Read_Native (Root, Expected_Native, Workspace) /= Native
       then
          raise Data_Error with "project identities changed while capturing source bindings";
       end if;

@@ -20,12 +20,15 @@ package Improve.Source_Bindings is
 
    function Capture
      (Root, State_Path, Expected_Quality_Source : String;
-      Limits : Improve.Config.Evidence_Limits := Improve.Config.Default_Evidence_Limits) return Snapshot;
+      Limits : Improve.Config.Evidence_Limits := Improve.Config.Default_Evidence_Limits;
+      Expected_Native, Workspace : String := "") return Snapshot;
    --  Read the actual owners and refuse concurrent source or native identity changes.
    --  Requires an initialized native project and an external Improve state database.
    --  @param Root Canonical registered project root.
    --  @param State_Path Configured Improve state database.
    --  @param Expected_Quality_Source Exact selected AQ assessment source.
    --  @param Limits Source read limits inherited from trusted configuration.
+   --  @param Expected_Native Retained admission revision for an existing candidate.
+   --  @param Workspace Active workspace for checking a historical stamp-based admission.
    --  @return Complete stable independent owner identities.
 end Improve.Source_Bindings;
