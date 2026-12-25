@@ -6,8 +6,14 @@ with Improve.Source;
 package Improve.Planner is
    --  Evidence-driven grouping, decomposition, prioritization, and task specification.
 
-   Planner_Version : constant String := "deterministic-v3";
+   Planner_Version : constant String := "deterministic-v4";
    --  Stable planner algorithm version included in plan provenance.
+
+   function Investigation_File (Root : String; Finding : Improve.Model.Finding_Reference) return String;
+   --  Locate project-owned context without granting write access or parsing diagnostic text.
+   --  @param Root Registered project directory.
+   --  @param Finding Normalized assessment finding.
+   --  @return Relative manifest or checker project, or empty when no context is known.
 
    type Policy is record
       Minimum_Severity          : Ada_Quality.Types.Severity := Ada_Quality.Types.Low;

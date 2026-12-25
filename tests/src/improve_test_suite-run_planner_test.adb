@@ -22,6 +22,36 @@ begin
             begin
                Assert (First.Fingerprint = Second.Fingerprint, "equivalent planning was not deterministic");
                declare
+                  Root : constant String := To_String (Project.Path);
+                  F : Improve.Model.Finding_Reference := Findings.First_Element;
+                  Only : Improve.Model.Finding_Vectors.Vector;
+                  Plan : Improve.Model.Plan_Revision;
+               begin
+                  F.Relative_Path := Null_Unbounded_String;
+                  F.Indicator := Ada_Quality.Types.DEP_02;
+                  F.Evidence := To_Unbounded_String ("/tmp/stage/../../unrelated.adb");
+                  Only.Append (F);
+                  Plan := Improve.Planner.Generate
+                    (Selected, Only, Improve.Operations.Planning_Policy (Improve.Config.Defaults));
+                  Assert (Plan.Tasks.First_Element.Relevant_Files.Is_Empty
+                          and then Index (Plan.Tasks.First_Element.Scope, "alire.toml") > 0
+                          and then Index (Plan.Tasks.First_Element.Scope, "unrelated") = 0,
+                          "manifest context must not authorize edits or copy diagnostics");
+                  F.Indicator := Ada_Quality.Types.REL_01;
+                  Assert (Improve.Planner.Investigation_File (Root, F) = "", "invented checker");
+                  declare
+                     Example : constant String := To_String (Data.Directory) & "/example";
+                  begin
+                     Ada.Directories.Create_Path (Example & "/tools");
+                     Project_Tools.Files.Write_Text_File
+                       (Example & "/tools/gate.gpr", "project Gate is for Main use (""check_all.adb""); end Gate;");
+                     Assert (Improve.Planner.Investigation_File (Example, F) = "tools/gate.gpr",
+                             "missing checker context");
+                     F.Indicator := Ada_Quality.Types.TST_04;
+                     Assert (Improve.Planner.Investigation_File (Example, F) = "", "misattributed test result");
+                  end;
+               end;
+               declare
                   package Audits renames Improve.Programme_Audits;
                   Audit : Improve.Model.Task_Specification := Audits.Specification;
                begin

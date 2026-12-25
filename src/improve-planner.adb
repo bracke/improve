@@ -6,6 +6,8 @@ with Ada.Containers.Vectors;
 with Ada.Strings.Hash;
 with Ada.Strings.Unbounded;
 with Ada_Quality.Checks;
+with Ada_Quality.Release_Checkers;
+with Project_Tools.Files;
 with Improve.Canonical_Digests;
 with Improve.Programme_Audits;
 with Improve.Rules;
@@ -16,6 +18,30 @@ package body Improve.Planner is
    use type Ada_Quality.Types.Indicator_Id;
    use type Ada_Quality.Types.Severity;
    use type Improve.Model.Candidate_Kind;
+
+   function Investigation_File (Root : String; Finding : Improve.Model.Finding_Reference) return String is
+      Manifest : constant String := Project_Tools.Files.Join (Root, "alire.toml");
+   begin
+      if Length (Finding.Relative_Path) /= 0 or else Length (Finding.Evidence) = 0 then
+         return "";
+      elsif Finding.Indicator = Ada_Quality.Types.DEP_02 and then Project_Tools.Files.File_Exists (Manifest) then
+         return "alire.toml";
+      elsif Finding.Indicator = Ada_Quality.Types.REL_01 then
+         declare
+            File : constant String := To_String (Ada_Quality.Release_Checkers.Discover (Root).Project_File);
+            Start : constant Positive := Root'Length + 2;
+         begin
+            if File'Length >= Start and then File (1 .. Start - 1) = Root & "/"
+              and then Improve.Model.Safe_Relative_Path (File (Start .. File'Last), False)
+              and then (for all C of File (Start .. File'Last) => C in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9'
+                                                                        | '_' | '-' | '.' | '/')
+            then
+               return File (Start .. File'Last);
+            end if;
+         end;
+      end if;
+      return "";
+   end Investigation_File;
 
    type Group is record
       Key      : Unbounded_String;
@@ -246,7 +272,15 @@ package body Improve.Planner is
       for Index in 1 .. Natural (Groups.Length) loop
          declare
             Spec : Improve.Model.Task_Specification := Make_Task (Groups (Index), Index, Settings);
+            Context : constant String :=
+              Investigation_File (To_String (Selected.Project.Path), Groups (Index).Findings.First_Element);
          begin
+            if Context /= "" and then Spec.Relevant_Files.Is_Empty then
+               Append (Spec.Scope, " Inspect " & Context & " as read-only context. ");
+               Append (Spec.Scope,
+                       (if Context = "alire.toml" then "Compare local pins with release dependencies."
+                        else "Reproduce the checker failure and isolate the failing gate before proposing edits."));
+            end if;
             if Groups (Index).Findings.First_Element.Indicator = Ada_Quality.Types.TST_03 then
                Coverage_Contract
                  (Spec, Selected.Assessment.Results
