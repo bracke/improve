@@ -61,7 +61,8 @@ begin
    Load_Plan;
    Improve.Publication_Authorization.Validate
      (Plan, State_Path, Quality_Path, Improve.Operations.Quality_Load_Limits (Settings),
-      Improve.Config.Evidence_Limits_Of (Settings));
+      Improve.Config.Evidence_Limits_Of (Settings),
+      Candidate_Workspace => To_String (Expected.Execution.Workspace_Id));
    Check_Publication;
    declare
       Native : constant Improve.Candidate_Sources.Resolution := Improve.Candidate_Sources.Resolve

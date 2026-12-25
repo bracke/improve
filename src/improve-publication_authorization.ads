@@ -11,7 +11,8 @@ package Improve.Publication_Authorization is
       Quality_Path      : String;
       Quality_Limits    : Ada_Quality.Reporting.Load_Limits := (others => <>);
       Evidence_Limits   : Improve.Config.Evidence_Limits := Improve.Config.Default_Evidence_Limits;
-      Retain_On_Failure : Boolean := False);
+      Retain_On_Failure : Boolean := False;
+      Candidate_Workspace : String := "");
    --  Require the current working source and latest completed quality evidence
    --  to remain compatible with an immutable publication plan.
    --  @param Plan Exact immutable plan proposed for publication.
@@ -20,4 +21,5 @@ package Improve.Publication_Authorization is
    --  @param Quality_Limits Hard quality snapshot load limits.
    --  @param Evidence_Limits Shared quality evidence and source identity limits.
    --  @param Retain_On_Failure Add recovery-specific retention context to failures.
+   --  @param Candidate_Workspace Active workspace from an existing candidate verification contract.
 end Improve.Publication_Authorization;

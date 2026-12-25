@@ -16,7 +16,8 @@ package body Improve.Publication_Authorization is
       Quality_Path      : String;
       Quality_Limits    : Ada_Quality.Reporting.Load_Limits := (others => <>);
       Evidence_Limits   : Improve.Config.Evidence_Limits := Improve.Config.Default_Evidence_Limits;
-      Retain_On_Failure : Boolean := False) is
+      Retain_On_Failure : Boolean := False;
+      Candidate_Workspace : String := "") is
       Quality : Improve.Source.Repository;
 
       procedure Reject (Message : String) is
@@ -29,7 +30,9 @@ package body Improve.Publication_Authorization is
          if Length (Plan.Native_Source_Id) > 0 then
             declare
                Current : constant Improve.Source_Bindings.Snapshot := Improve.Source_Bindings.Capture
-                 (To_String (Plan.Project.Path), State_Path, To_String (Plan.Baseline.Source_Id), Evidence_Limits);
+                 (To_String (Plan.Project.Path), State_Path, To_String (Plan.Baseline.Source_Id), Evidence_Limits,
+                  Expected_Native => (if Candidate_Workspace = "" then "" else To_String (Plan.Native_Source_Id)),
+                  Workspace => Candidate_Workspace);
             begin
                if Current.Working_Source /= Plan.Working_Source_Id or else
                  Current.Native_Source /= Plan.Native_Source_Id or else
