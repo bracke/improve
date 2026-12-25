@@ -13,7 +13,7 @@ package body Improve.Source_Bindings is
    package Repository renames Model_Runner.Framework.Repository;
 
    type Native_Snapshot is record
-      Source, Project, Policy : Text;
+      Source, Project, Policy, Content : Text;
    end record;
 
    function Read_Native (Root, Expected_Native, Workspace : String) return Native_Snapshot is
@@ -43,7 +43,8 @@ package body Improve.Source_Bindings is
            (To_Unbounded_String
               (if Historical then Repository.Legacy_Revision (Store, Workspace, Registered => True) else Current),
             To_Unbounded_String (Stores.Project_Id (Store)),
-            To_Unbounded_String (Model_Runner.Framework.Records.Fingerprint_Of (Configuration)));
+            To_Unbounded_String (Model_Runner.Framework.Records.Fingerprint_Of (Configuration)),
+            To_Unbounded_String (Current));
       begin
          if Repository.Unread_Count (Graph) /= 0 then
             raise Data_Error with "native source binding requires a complete readable repository";
@@ -90,6 +91,7 @@ package body Improve.Source_Bindings is
          raise Data_Error with "project identities changed while capturing source bindings";
       end if;
       Result.Native_Source := Native.Source;
+      Result.Content_Source := Native.Content;
       Result.Native_Project := Native.Project;
       Result.Native_Policy := Native.Policy;
       return Result;

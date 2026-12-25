@@ -10,11 +10,13 @@ package Improve.Source_Bindings is
    --  An opaque owner identity.
    type Snapshot is record
       Quality_Source, Working_Source, Native_Source, Native_Project, Native_Policy : Text;
+      Content_Source : Text;
    end record;
    --  Independently obtained identities for one unchanged project root.
    --  @field Quality_Source AQ portable source identity matching the selected assessment.
    --  @field Working_Source Improve working-tree identity excluding its operational state.
    --  @field Native_Source Native source identity under the project's configured repository roots.
+   --  @field Content_Source Content fingerprint from the same verified native baseline.
    --  @field Native_Project Native owner's project identity.
    --  @field Native_Policy Native owner's frozen execution-configuration identity.
 
