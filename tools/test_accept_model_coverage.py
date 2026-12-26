@@ -28,6 +28,63 @@ def diff(text):
 
 
 class Acceptance(unittest.TestCase):
+    def test_inventory_recovers_only_exact_current_case(self):
+        import json
+        import tempfile
+        from unittest.mock import patch
+        inventory = api["inventory"]
+        unit = "images"
+        catalog = Path(__file__).with_name("model_coverage_cases.json").read_bytes()
+        cases = json.loads(catalog)
+        marker = cases[unit + "_marker"]
+        before = "begin\n" + marker + "end;\n"
+        after = before.replace(marker, cases[unit + "_insert"] + "\n" + marker)
+        target = api["TARGETS"][unit]
+        diff_bytes = "".join(api["difflib"].unified_diff(
+            before.splitlines(True), after.splitlines(True), "a/" + str(target), "b/" + str(target))).encode()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            spool, config = root / "spool", root / "config"
+            spool.mkdir()
+            config.mkdir()
+            for flag in api["FLAGS"]:
+                (config / flag).touch()
+            (root / "isolated-assessment.enabled").touch()
+            (root / target).parent.mkdir(parents=True)
+            (root / target).write_text(before)
+            launch = root / "launcher"
+            launch.write_bytes(b"fixture")
+            profile = root / "profile"
+            profile.write_text(json.dumps(dict(root4=str(root), root3=str(Path(__file__).resolve().parents[1]),
+                                               launcher_sha=api["sha"](launch.read_bytes()),
+                                               coverage_cases_sha=api["sha"](catalog))))
+            argv = ["test", str(profile), api["sha"](profile.read_bytes()), str(launch),
+                    api["sha"](launch.read_bytes()), "", ""]
+            first, second, current = [spool / (name * 64) for name in "abc"]
+            for directory in (first, second, current):
+                directory.mkdir()
+            for directory in (first, second):
+                (directory / "unverified.patch").write_bytes(diff_bytes)
+            with patch.dict(inventory.__globals__, SPOOL=spool, CONFIG=config, LAUNCH=str(launch)), \
+                    patch("sys.argv", argv), patch.object(Path, "cwd", return_value=root), \
+                    patch("subprocess.check_output") as scan:
+                scan.return_value = b"skip 4 stale evidence\n"
+                self.assertEqual(inventory(), {})
+                self.assertFalse((current / "unverified.patch").exists())
+                scan.return_value = f"case 4 {current.name} images\n".encode()
+                (root / target).write_text("different\n" + before)
+                self.assertEqual(inventory(), {})
+                (root / target).write_text(before)
+                self.assertEqual(inventory(), {"4": [current.name]})
+                self.assertEqual((current / "unverified.patch").read_bytes(), diff_bytes)
+                self.assertFalse((current / "verification.json").exists())
+                scan.return_value = f"pending 4 {current.name}\n".encode()
+                self.assertEqual(inventory(), {"4": [current.name]})
+                scan.return_value = b"pending 4 ../out\n"
+                with self.assertRaises(ValueError):
+                    inventory()
+                self.assertEqual(scan.call_count, 5)
+
     def test_literal_insertions(self):
         target = Path("tests/src/example_cases.adb")
         verify = api["literal_rows"]

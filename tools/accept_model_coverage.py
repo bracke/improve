@@ -481,7 +481,7 @@ def verify(project, flags):
 
     pending = current()
     if not pending:
-        print("No pending coverage work for project", project)
+        print("Coverage selection changed before verification for project", project)
         return
     job, source, *extra = pending.split()
     need(not extra or (len(extra) == 1 and extra[0] in TARGETS and catalog_path in pins), "invalid case")
@@ -580,13 +580,112 @@ def verify(project, flags):
     return True
 
 
+def backlog():
+    """Index unfinished reservations without treating a directory as a patch."""
+    groups = {}
+    incomplete = []
+    for folder in sorted(SPOOL.iterdir()):
+        if not re.fullmatch("[0-9a-f]{64}", folder.name):
+            continue
+        need(folder.is_dir() and folder.resolve() == folder.absolute(), "unsafe reservation")
+        if (folder / "verification.json").exists():
+            continue
+        path = folder / "unverified.patch"
+        if not path.exists():
+            incomplete.append(folder.name)
+            continue
+        groups.setdefault(sha(read(path, 1 << 20)), []).append(folder.name)
+    return groups, incomplete
+
+
+def reconcile(rows, groups, incomplete, restore):
+    """Match only current authorized IDs. A digest groups identical bytes, never authority."""
+    pending = {}
+    cases = []
+    reasons = {}
+    for line in rows.splitlines():
+        kind, project, value = line.split(" ", 2)
+        need(project in ("1", "2", "3", "4", "5"), "unknown project")
+        if kind == "skip":
+            reasons[project] = value
+        elif kind == "pending":
+            need(re.fullmatch("[0-9a-f]{64}", value), "invalid pending job")
+            pending.setdefault(project, []).append(value)
+        else:
+            job, unit = value.split()
+            need(kind == "case" and project == "4" and unit in TARGETS
+                 and re.fullmatch("[0-9a-f]{64}", job), "invalid case reservation")
+            cases.append((job, unit))
+    for job, unit in cases:
+        if "4" not in pending and groups:
+            key = restore(job, unit, groups)
+            if key:
+                groups[key].append(job)
+                pending["4"] = [job]
+                if job in incomplete:
+                    incomplete.remove(job)
+    current = {job for jobs in pending.values() for job in jobs}
+    for key, jobs in groups.items():
+        matches = sorted(current.intersection(jobs))
+        print("Coverage patch", key[:12], "reservations", len(jobs),
+              "current " + ",".join(matches) if matches else "retained, no current authorization")
+    for job in incomplete:
+        print("Interrupted coverage reservation", job, "eligible for regeneration when current")
+    for project, reason in reasons.items():
+        if project not in pending:
+            print("Coverage project", project, reason)
+    return pending
+
+
+def inventory():
+    groups, incomplete = backlog()
+    if not groups and not incomplete:
+        print("No unfinished coverage reservations")
+        return {}
+    _, profile, pin, runner, runner_sha, _, _ = sys.argv
+    raw = read(Path(profile))
+    need(sha(raw) == pin and sha(read(Path(runner), 256 << 20)) == runner_sha, "changed inventory inputs")
+    settings = json.loads(raw)
+    need(Path.cwd() == Path(settings["root4"]) and sha(read(Path(LAUNCH))) == settings["launcher_sha"],
+         "wrong coverage launcher")
+    rows = subprocess.check_output([LAUNCH, runner, "--pending", profile, pin, "all"]).decode()
+
+    def restore(job, unit, groups):
+        # A previous patch can only be reused if the enrolled case would produce
+        # that exact diff today. Never copy a receipt or execute old patch text.
+        if not all((CONFIG / flag).is_file() for flag in FLAGS):
+            return
+        read(CONFIG.parent / "isolated-assessment.enabled")
+        raw_cases = read(Path(settings["root3"]) / "tools/model_coverage_cases.json")
+        need(sha(raw_cases) == settings["coverage_cases_sha"], "changed coverage cases")
+        catalog = json.loads(raw_cases)
+        before = read(Path(settings["root4"]) / TARGETS[unit], 524288)
+        for key, jobs in groups.items():
+            previous = read(SPOOL / jobs[0] / "unverified.patch", 1 << 20)
+            need(sha(previous) == key, "proposal changed")
+            try:
+                reviewed_case(unit, catalog, before, previous)
+            except ValueError:
+                continue
+            folder = SPOOL / job
+            folder.mkdir(mode=0o700, exist_ok=True)
+            need(folder.resolve() == folder.absolute() and not (folder / "verification.json").exists()
+                 and not (folder / "unverified.patch").exists(), "reservation changed")
+            publish(folder / "unverified.patch", previous)
+            print("Rebound exact reviewed coverage case", unit, "to", job)
+            return key
+
+    return reconcile(rows, groups, incomplete, restore)
+
+
 def run():
+    pending = inventory()
     # Keep one full comparison per coordinator turn. Each project has
     # its own enrollment and can be disabled independently.
     failures = []
     for project in ("1", "2", "3", "5", "4"):
         flags = FLAGS if project == "4" else (*FLAGS[:3], "coverage-project-" + project + ".enabled")
-        if not all((CONFIG / flag).is_file() for flag in flags):
+        if project not in pending or not all((CONFIG / flag).is_file() for flag in flags):
             continue
         try:
             if verify(project, flags):

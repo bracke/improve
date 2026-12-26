@@ -286,6 +286,14 @@ procedure Improve_Coverage_Candidate is
       return Read_Count ("total") - Read_Count ("covered");
    end Gap;
 
+   function Inventory return Boolean is
+     (C.Argument (1) = "--pending" and then C.Argument (4) = "all");
+
+   --  An interrupted generation does not consume a reservation. Only a
+   --  published patch or a completed decision can suppress generation.
+   function Reserved (Folder : String) return Boolean is
+     (D.Exists (Folder & "/unverified.patch") or else D.Exists (Folder & "/verification.json"));
+
    function Choose_Case (First, Source : String) return String is
       Catalog : constant J.Document := Cases;
       Report : constant String := Files.Read_Raw_File (Source & "/coverage/gcov-summary.txt");
@@ -309,7 +317,7 @@ procedure Improve_Coverage_Candidate is
                     and then Ada.Strings.Fixed.Index (Text, Get (Catalog, Unit_Name & "_insert")) = 0
                   then
                      if D.Exists (Folder & "/unverified.patch") then return Unit_Name; end if;
-                     if Missing > Largest and then (not D.Exists (Folder) or else
+                     if Missing > Largest and then (not Reserved (Folder) or else
                        (C.Argument (1) = "--run" and then C.Argument (4) = Id))
                      then
                         Best := B (Name);
@@ -511,6 +519,11 @@ procedure Improve_Coverage_Candidate is
       Selected : Improve.Source.Selection;
       One : M.Finding_Vectors.Vector;
       Local : DB.Store;
+      function Skip (Reason : String) return Boolean is
+      begin
+         if Inventory then Ada.Text_IO.Put_Line ("skip " & N & " " & Reason); end if;
+         return False;
+      end Skip;
    begin
       Require (D.Current_Directory = "/tmp" and then Ada.Environment_Variables.Value ("PHASE12_SOURCE") =
                  Setting ("root4"), "private launcher required");
@@ -525,7 +538,7 @@ procedure Improve_Coverage_Candidate is
       Improve.Source.Close (Quality);
       if Selected.Baseline.Toolchain_Id /= Setting ("toolchain")
         or else Selected.Baseline.Policy_Id /= Setting ("quality_policy")
-      then return False; end if;
+      then return Skip ("policy or toolchain changed"); end if;
       --  An accepted test and its measured report arrive together, before
       --  the coordinator completes the next assessment. Polls should wait
       --  for that assessment. Execution still requires a matching binding.
@@ -535,7 +548,7 @@ procedure Improve_Coverage_Candidate is
            ASCII.LF & "source_fingerprint=" & T (Selected.Baseline.Source_Id) & ASCII.LF) = 0
         or else Ada_Quality.Checks.Source_Fingerprint (T (Project.Path)) /= T (Selected.Baseline.Source_Id)
       then
-         return False;
+         return Skip ("coverage, assessment and source are not synchronized");
       end if;
       for Finding of Improve.Findings.Normalize (Selected, Allow_Investigation => False) loop
          if Finding.Indicator = Ada_Quality.Types.TST_03 and then not Finding.Indicator_Level
@@ -545,7 +558,9 @@ procedure Improve_Coverage_Candidate is
             One.Append (Finding);
          end if;
       end loop;
-      if Natural (One.Length) /= 1 then return False; end if;
+      if Natural (One.Length) /= 1 then
+         return Skip ("eligible TST-03 findings" & One.Length'Image);
+      end if;
       declare
          Binding : constant Improve.Source_Bindings.Snapshot := Improve.Source_Bindings.Capture
            (T (Project.Path), State & "improve.db", T (Selected.Baseline.Source_Id), Limits);
@@ -582,11 +597,27 @@ procedure Improve_Coverage_Candidate is
             Require (Plan.Fingerprint = Draft.Fingerprint and then Coverage (Plan, Spec) and then Enrolled (N),
                      "proposal authorization changed");
             if C.Argument (1) in "--scan" | "--pending" then
-               if C.Argument (1) = "--pending" then
+               if Inventory then
+                  if D.Exists (Spool & Job & "/verification.json") then
+                     return Skip ("already verified " & Job);
+                  elsif D.Exists (Spool & Job & "/unverified.patch") then
+                     Ada.Text_IO.Put_Line ("pending " & N & " " & Job);
+                     return True;
+                  elsif Unit_Name /= "" then
+                     --  Only an exact, pinned case may be reconstructed.
+                     --  Recheck authority before publishing a new reservation.
+                     Improve.Publication_Authorization.Validate
+                       (Plan, State & "improve.db", State & "quality.db", Evidence_Limits => Limits);
+                     Ada.Text_IO.Put_Line ("case " & N & " " & Job & " " & Unit_Name);
+                     return False;
+                  else
+                     return Skip ("awaiting generation " & Job);
+                  end if;
+               elsif C.Argument (1) = "--pending" then
                   if not D.Exists (Spool & Job & "/unverified.patch")
                     or else D.Exists (Spool & Job & "/verification.json")
                   then return False; end if;
-               elsif D.Exists (Spool & Job) then
+               elsif Reserved (Spool & Job) then
                   return False;
                end if;
                Improve.Publication_Authorization.Validate
@@ -611,8 +642,8 @@ procedure Improve_Coverage_Candidate is
       Store : DB.Store;
    begin
       for N of F.Name_Lists.Vector'(["4", "1", "2", "3", "5"]) loop
-         if (C.Argument (1) /= "--pending" or else C.Argument (4) = N)
-           and then Enrolled (N) and then Private_Proposal (N)
+         if (C.Argument (1) /= "--pending" or else Inventory or else C.Argument (4) = N)
+           and then Enrolled (N) and then Private_Proposal (N) and then not Inventory
          then return; end if;
       end loop;
       DB.Open (Store, State & "improve.db", Writable => False);
@@ -634,7 +665,11 @@ procedure Improve_Coverage_Candidate is
                            Job : constant String :=
                              Hash (M.Plan_Content_Fingerprint (Plan) & ":" & Plan.Revision'Image & ":" & T (Spec.Id));
                         begin
-                           if C.Argument (1) = "--scan" and then not D.Exists (Spool & Job) then
+                           if Inventory and then Enrolled (N) and then D.Exists (Spool & Job & "/unverified.patch")
+                             and then not D.Exists (Spool & Job & "/verification.json")
+                           then
+                              Ada.Text_IO.Put_Line ("pending " & N & " " & Job);
+                           elsif C.Argument (1) = "--scan" and then not Reserved (Spool & Job) then
                               Ada.Text_IO.Put_Line (Job);
                               DB.Close (Store);
                               return;
@@ -672,15 +707,20 @@ procedure Improve_Coverage_Candidate is
       Job : constant String := Ada.Strings.Fixed.Trim
         (Launch ("--scan"), Ada.Strings.Maps.To_Set (ASCII.LF), Ada.Strings.Maps.To_Set (ASCII.LF));
    begin
-      if Job = "" then Ada.Text_IO.Put_Line ("no approved coverage work"); return; end if;
+      if Job = "" then Ada.Text_IO.Put_Line ("no new coverage proposal selected"); return; end if;
       Require (Job'Length = 64 and then (for all Ch of Job => Ch in '0' .. '9' | 'a' .. 'f'), "invalid job");
-      D.Create_Directory (Spool & Job);
+      if not D.Exists (Spool & Job) then D.Create_Directory (Spool & Job); end if;
+      Require (not Hostkit.Fs.Is_Link (Spool & Job) and then not Reserved (Spool & Job),
+               "unsafe or published coverage job");
       declare
          Patch : constant String := Launch ("--run", Job);
          Path : constant String := Spool & Job & "/unverified.patch";
       begin
          Require (Patch'Length in 1 .. 1_048_576 and then Ada.Strings.Fixed.Index (Patch, "--- ") = 1,
                   "invalid candidate patch");
+         Require (not Hostkit.Fs.Is_Link (Spool & Job) and then not Hostkit.Fs.Is_Link (Path & ".tmp")
+                  and then not Reserved (Spool & Job), "coverage job changed");
+         if D.Exists (Path & ".tmp") then D.Delete_File (Path & ".tmp"); end if;
          Files.Write_Raw_File (Path & ".tmp", Patch);
          D.Rename (Path & ".tmp", Path);
          Ada.Text_IO.Put_Line ("independent verification pending " & Job);
@@ -699,6 +739,22 @@ begin
                "test path boundary");
       Require (Gap ("complete=true" & ASCII.LF & "file_model_runner-templates_covered=17" & ASCII.LF
                     & "file_model_runner-templates_total=29" & ASCII.LF, "templates") = 12, "wrong gap");
+      if Ada.Environment_Variables.Value ("PHASE12_SOURCE", "") /= "" and then D.Current_Directory = "/tmp" then
+         declare
+            Dir : constant String := "/tmp/reservation-fixture";
+         begin
+            D.Create_Directory (Dir);
+            Require (not Reserved (Dir), "empty reservation prevented recovery");
+            Files.Write_Raw_File (Dir & "/unverified.patch.tmp", "partial");
+            Require (not Reserved (Dir), "partial output prevented recovery");
+            Files.Write_Raw_File (Dir & "/unverified.patch", "ready");
+            Require (Reserved (Dir), "pending proposal overwritten");
+            D.Delete_File (Dir & "/unverified.patch");
+            Files.Write_Raw_File (Dir & "/verification.json", "{}");
+            Require (Reserved (Dir), "completed proposal retried");
+            D.Delete_Tree (Dir);
+         end;
+      end if;
       Ada.Text_IO.Put_Line ("candidate scope passed");
       return;
    end if;
@@ -725,7 +781,7 @@ begin
       if C.Argument (4) = "" then
          if Enrolled ("4") and then Private_Proposal ("4") then return; end if;
       else
-         Require (C.Argument (4) in "1" | "2" | "3" | "4" | "5", "invalid coverage project");
+         Require (C.Argument (4) in "1" | "2" | "3" | "4" | "5" | "all", "invalid coverage project");
          Scan;
       end if;
    elsif C.Argument (1) = "--case-test" then

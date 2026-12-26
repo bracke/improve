@@ -1,7 +1,7 @@
 [Unit]
 Description=Verify enrolled coverage tests and apply measured improvements
 After=improve-coverage-candidate.service
-Before=quality-manager-automatic.service
+After=quality-manager-automatic.service
 Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
 Before=quality-manager-audit-measure.service quality-manager-audit-qualify.service quality-manager-integration.service
 Before=quality-manager-repair-publish.service quality-manager-repair-execute.service quality-manager-repair-check.service

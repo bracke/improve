@@ -1,6 +1,6 @@
 [Unit]
 Description=Prepare isolated test patches for Improve coverage tasks
-Before=quality-manager-automatic.service
+After=quality-manager-automatic.service
 Wants=improve-coverage-verify.service
 Before=quality-manager-audit-plan.service quality-manager-audit-publish.service quality-manager-audit-execute.service
 Before=quality-manager-audit-measure.service quality-manager-audit-qualify.service quality-manager-integration.service
