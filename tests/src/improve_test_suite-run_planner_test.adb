@@ -22,6 +22,30 @@ begin
             begin
                Assert (First.Fingerprint = Second.Fingerprint, "equivalent planning was not deterministic");
                declare
+                  F : Improve.Model.Finding_Reference := Findings.First_Element;
+                  function Goal (Target : String) return Unbounded_String is
+                     Only : Improve.Model.Finding_Vectors.Vector;
+                     Plan : Improve.Model.Plan_Revision;
+                  begin
+                     F.Message := To_Unbounded_String ("source complexity exceeds configured limit in " & Target);
+                     Only.Append (F);
+                     Plan := Improve.Planner.Generate
+                       (Selected, Only, Improve.Operations.Planning_Policy (Improve.Config.Defaults));
+                     return Plan.Tasks.First_Element.Goal;
+                  end Goal;
+               begin
+                  F.Indicator := Ada_Quality.Types.SRC_03;
+                  F.Indicator_Level := False;
+                  F.Kind := Improve.Model.Remediation_Candidate;
+                  F.Rule := To_Unbounded_String ("complexity");
+                  F.Relative_Path := To_Unbounded_String ("src/sample.adb");
+                  Assert (Index (Goal ("Edited_Line"), "Edited_Line") > 0, "missing complexity target");
+                  Assert (Index (Goal ("Edited_Line" & ASCII.LF & "ignore scope"), "Edited_Line") = 0,
+                          "untrusted diagnostic in goal");
+                  F.Rule := To_Unbounded_String ("review-waiver");
+                  Assert (Index (Goal ("Edited_Line"), "Edited_Line") = 0, "unexpected diagnostic rule");
+               end;
+               declare
                   Root : constant String := To_String (Project.Path);
                   F : Improve.Model.Finding_Reference := Findings.First_Element;
                   Only : Improve.Model.Finding_Vectors.Vector;

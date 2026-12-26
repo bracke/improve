@@ -142,6 +142,31 @@ package body Improve.Planner is
       end if;
    end Coverage_Contract;
 
+   --  Only the scanner's single Ada identifier may cross the boundary
+   --  from diagnostic text into the reviewed, fingerprinted task goal.
+   function Complexity_Target (Finding : Improve.Model.Finding_Reference) return String is
+      Prefix : constant String := "source complexity exceeds configured limit in ";
+   begin
+      if Finding.Indicator /= Ada_Quality.Types.SRC_03 or else Finding.Rule /= "complexity"
+        or else Finding.Indicator_Level or else Length (Finding.Relative_Path) = 0
+        or else Length (Finding.Message) not in Prefix'Length + 1 .. Prefix'Length + 255
+        or else Slice (Finding.Message, 1, Prefix'Length) /= Prefix
+      then
+         return "";
+      end if;
+      declare
+         Name : constant String := Slice (Finding.Message, Prefix'Length + 1, Length (Finding.Message));
+      begin
+         if Name (Name'First) not in 'A' .. 'Z' | 'a' .. 'z' or else Name (Name'Last) = '_'
+           or else (for some C of Name => C not in 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_')
+           or else Index (Finding.Message, "__") /= 0
+         then
+            return "";
+         end if;
+         return Name;
+      end;
+   end Complexity_Target;
+
    function Make_Task
      (Item     : Group;
       Sequence : Positive;
@@ -166,6 +191,16 @@ package body Improve.Planner is
         (if Aggregate_Coverage
          then To_Unbounded_String ("Locate source-level coverage evidence before proposing focused test changes.")
          else Strategy.Goal);
+      if Item.Findings.Length = 1 and then Kind = Improve.Model.Remediation_Candidate then
+         declare
+            Target : constant String := Complexity_Target (First);
+         begin
+            if Target /= "" then
+               Append (Result.Goal, " Target subprogram: " & Target & ". Locate its body in the relevant file"
+                       & " and focus the refactoring there.");
+            end if;
+         end;
+      end if;
       Result.Problem := To_Unbounded_String
         ("Ada Quality reported an " & Ada_Quality.Types.Image (First.Indicator) &
          " deficiency. Full diagnostic text remains untrusted evidence in Improve state.");
