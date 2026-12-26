@@ -230,7 +230,8 @@ package body Improve.Source is
      (Item   : in out Repository;
       Path   : String;
       Limits : Ada_Quality.Reporting.Load_Limits := (others => <>);
-      Maximum_Database_Bytes : Positive := Improve.Config.Default_Maximum_Quality_Database_Bytes) is
+      Maximum_Database_Bytes : Positive := Improve.Config.Default_Maximum_Quality_Database_Bytes;
+      Report_Busy : Boolean := False) is
    begin
       if Item.Opened then Close (Item); end if;
       if Ada.Directories.Exists (Path) and then
@@ -246,7 +247,13 @@ package body Improve.Source is
       end if;
       Item.Database_Id := To_Unbounded_String (Ada.Directories.Full_Name (Path));
    exception
-      when Error : Ada_Quality.Reporting.Reporting_Error | Ada_Quality.Reporting.Busy_Error =>
+      when Error : Ada_Quality.Reporting.Busy_Error =>
+         if Item.Opened then Close (Item); end if;
+         if Report_Busy then
+            raise Snapshot_Busy with Ada.Exceptions.Exception_Message (Error);
+         end if;
+         raise Dependency_Error with Ada.Exceptions.Exception_Message (Error);
+      when Error : Ada_Quality.Reporting.Reporting_Error =>
          if Item.Opened then Close (Item); end if;
          raise Dependency_Error with Ada.Exceptions.Exception_Message (Error);
       when Error : Ada_Quality.Reporting.Schema_Error | Ada_Quality.Reporting.Integrity_Error =>

@@ -21,13 +21,18 @@ package Improve.Source is
    --  @field Assessment Complete typed assessment.
    --  @field Baseline Immutable baseline provenance.
 
+   Snapshot_Busy : exception;
+   --  Temporary snapshot contention reported only to callers opting into deferral.
+
    procedure Open
      (Item   : in out Repository;
       Path   : String;
       Limits : Ada_Quality.Reporting.Load_Limits := (others => <>);
-      Maximum_Database_Bytes : Positive := Improve.Config.Default_Maximum_Quality_Database_Bytes);
+      Maximum_Database_Bytes : Positive := Improve.Config.Default_Maximum_Quality_Database_Bytes;
+      Report_Busy : Boolean := False);
    --  Open an existing assessment database through the read-only reporting API.
    --  @param Item Repository handle.
+   --  @param Report_Busy Raise Snapshot_Busy on contention. By default raise Dependency_Error.
    --  @param Path Existing Ada Quality database path.
    --  @param Limits Bounded reporting load limits.
    --  @param Maximum_Database_Bytes Maximum database file bytes accepted before snapshot loading.

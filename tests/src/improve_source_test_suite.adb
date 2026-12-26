@@ -4,6 +4,7 @@ with Ada.Strings.Unbounded;
 with AUnit;
 with AUnit.Assertions;
 with AUnit.Simple_Test_Cases;
+with Ada_Quality.Storage;
 with Database.WAL;
 with Hostkit.Fs;
 with Hostkit.Metadata;
@@ -18,7 +19,7 @@ package body Improve_Source_Test_Suite is
    type Test_Id is
      (Fingerprint_Deterministic, Fingerprint_Boundary_Safe, Authored_Paths_Tracked,
       Generated_State_Ignored, Symlink_Rejected, Deep_Tree_Rejected, Oversized_File_Rejected,
-      Quality_Database_Size_Rejected, Executable_Masks_Tracked);
+      Quality_Database_Size_Rejected, Quality_Snapshot_Busy, Executable_Masks_Tracked);
 
    type Case_Test (Id : Test_Id) is new AUnit.Simple_Test_Cases.Test_Case with null record;
    type Case_Access is access all Case_Test;
@@ -42,6 +43,35 @@ package body Improve_Source_Test_Suite is
       Clear_Root;
       Ada.Directories.Create_Directory (Root);
       case Item.Id is
+         when Quality_Snapshot_Busy =>
+            declare
+               Path : constant String := Root & "/quality.db";
+               Writer : Ada_Quality.Storage.Store;
+               Reader : Improve.Source.Repository;
+            begin
+               Ada_Quality.Storage.Open (Writer, Path);
+               begin
+                  Improve.Source.Open (Reader, Path, Report_Busy => True);
+                  Assert (False, "read under an exclusive writer lock");
+               exception
+                  when Improve.Source.Snapshot_Busy => null;
+               end;
+               begin
+                  Improve.Source.Open (Reader, Path);
+                  Assert (False, "default open accepted a locked snapshot");
+               exception
+                  when Improve.Dependency_Error => null;
+               end;
+               Ada_Quality.Storage.Close (Writer);
+               Improve.Source.Open (Reader, Path, Report_Busy => True);
+               Improve.Source.Close (Reader);
+               begin
+                  Improve.Source.Open (Reader, Path & ".missing", Report_Busy => True);
+                  Assert (False, "missing snapshot opened");
+               exception
+                  when Improve.Dependency_Error => null;
+               end;
+            end;
          when Executable_Masks_Tracked =>
             Project_Tools.Files.Write_Raw_File (Root & "/tool.sh", "#!/bin/sh" & ASCII.LF & "exit 0" & ASCII.LF);
             declare
